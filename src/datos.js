@@ -13,4 +13,11 @@ const ventas = [
   { id: 12, fecha: "2026-09-06", cliente: "C08", producto: "Origen Nariño 250 g", ciudad: "Bogotá", cantidad: 3, precio: 26000 }
 ];
 
-module.exports = ventas;
+const unaVenta = [{id: 1, fecha: "2026-09-01", cliente: "C01", producto: "Origen Huila 500 g", ciudad: "Medellín", cantidad: 2, precio: 42000 }];
+const noVentas = [];
+
+module.exports = {
+    ventas,
+    unaVenta,
+    noVentas
+};
