@@ -73,6 +73,76 @@ function ventasPorCiudad(ventas, ciudad) {
     return total;
 }
 
+function totalVendidoM(ventas) {
+    return ventas
+        .map(valorVenta)
+        .reduce((total, valor) => total + valor, 0);
+}
+
+function unidadesVendidasM(ventas) {
+    return ventas.reduce((total, venta) => total + venta.cantidad, 0);
+}
+
+function ventasPorCiudadM(ventas, ciudad) {
+    const ciudadNormalizada = ciudad.trim().toLowerCase();
+    const ventasCiudad = ventas.filter(
+        venta => venta.ciudad.trim().toLowerCase() === ciudadNormalizada
+    );
+    return totalVendidoM(ventasCiudad);
+}
+
+function normalizarCiudad(ciudad) {
+    return ciudad.trim().toLowerCase().split(" ")
+        .map(palabra => palabra.charAt(0).toUpperCase() + palabra.slice(1))
+        .join(" ");
+}
+
+function totalPorCiudad(ventas) {
+    const totales = ventas.reduce((diccionario, venta) => {
+        const ciudad = normalizarCiudad(venta.ciudad);
+        diccionario[ciudad] = (diccionario[ciudad] ?? 0) + valorVenta(venta);
+        return diccionario;
+    }, Object.create(null));
+
+    return { ...totales };
+}
+
+function unidadesPorProducto(ventas) {
+    const unidades = ventas.reduce((diccionario, venta) => {
+        diccionario[venta.producto] = (diccionario[venta.producto] ?? 0) + venta.cantidad;
+        return diccionario;
+    }, Object.create(null));
+
+    return { ...unidades };
+}
+
+function rankingProductosPorUnidades(ventas) {
+    const productos = Object.entries(unidadesPorProducto(ventas))
+        .map(([producto, unidades]) => ({ producto, unidades }));
+
+    return [...productos].sort(
+        (a, b) => b.unidades - a.unidades || a.producto.localeCompare(b.producto, "es")
+    );
+}
+
+function topProductosPorValor(ventas, k) {
+    if (k <= 0) {
+        return [];
+    }
+
+    const valores = ventas.reduce((diccionario, venta) => {
+        diccionario[venta.producto] = (diccionario[venta.producto] ?? 0) + valorVenta(venta);
+        return diccionario;
+    }, Object.create(null));
+
+    const productos = Object.entries(valores)
+        .map(([producto, valor]) => ({ producto, valor }));
+
+    return [...productos]
+        .sort((a, b) => b.valor - a.valor || a.producto.localeCompare(b.producto, "es"))
+        .slice(0, k);
+}
+
 module.exports = {
     primerRegistro,
     ultimoRegistro,
@@ -82,7 +152,12 @@ module.exports = {
     unidadesVendidas,
     ventaMayor,
     tiquetPromedio,
-    ventasPorCiudad
+    ventasPorCiudad,
+    totalVendidoM,
+    unidadesVendidasM,
+    ventasPorCiudadM,
+    totalPorCiudad,
+    unidadesPorProducto,
+    rankingProductosPorUnidades,
+    topProductosPorValor
 };
-
-//

@@ -7,7 +7,11 @@ const {
     unidadesVendidas,
     ventaMayor,
     tiquetPromedio,
-    ventasPorCiudad
+    ventasPorCiudad,
+    totalPorCiudad,
+    unidadesPorProducto,
+    rankingProductosPorUnidades,
+    topProductosPorValor
 } = require("./analitica");
 
 const casos = [
@@ -32,6 +36,12 @@ for (const caso of casos) {
     console.log("Venta mayor:", ventaMayor(lista));
     console.log("Tiquet promedio:", tiquetPromedio(lista));
     console.log("Ventas en Medellín:", ventasPorCiudad(lista, " MEDELLÍN "));
+    console.log("Total por ciudad:", totalPorCiudad(lista));
+    console.log("Unidades por producto:", unidadesPorProducto(lista));
+    console.log("Ranking de productos por unidades:");
+    console.table(rankingProductosPorUnidades(lista));
+    console.log("Tres productos con mayor valor generado:");
+    console.table(topProductosPorValor(lista, 3));
 
     console.groupEnd();
 }
