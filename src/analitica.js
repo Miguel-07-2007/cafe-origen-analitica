@@ -73,6 +73,10 @@ function ventasPorCiudad(ventas, ciudad) {
     return total;
 }
 
+function ventasDelDia(ventas, fecha) {
+    return ventas.filter(venta => venta.fecha === fecha);
+}
+
 function totalVendidoM(ventas) {
     return ventas
         .map(valorVenta)
@@ -153,6 +157,7 @@ module.exports = {
     ventaMayor,
     tiquetPromedio,
     ventasPorCiudad,
+    ventasDelDia,
     totalVendidoM,
     unidadesVendidasM,
     ventasPorCiudadM,

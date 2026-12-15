@@ -1,24 +1,77 @@
-# Cafe Origen Analitica
+# Café Origen Analítica — v0.1
 
-Proyecto inicial de analitica.
+Motor de análisis de ventas de Café Origen. Genera un informe de negocio en consola
+con ingresos, unidades vendidas, ticket promedio, resultados por ciudad y productos
+destacados. Usa los datos incluidos en `src/datos.js` y funciones puras integradas
+con `require`.
 
-## Ejecutar los indicadores
+## Ejecutar el reporte
 
-Requiere Node.js. No necesita dependencias adicionales.
+Requiere Node.js y no necesita dependencias adicionales.
 
-```sh
-node src/explorar.js
-```
+1. Abre una terminal en la carpeta del proyecto.
+2. Ejecuta:
 
-Muestra los indicadores, los totales por ciudad, las unidades por producto y los rankings
-con varias ventas, una venta y una lista vacía.
+   ```sh
+   node src/reporte.js
+   ```
 
-## Verificar equivalencia y casos borde
+El informe muestra las siguientes secciones, con los importes en pesos colombianos
+(COP), formateados con `toLocaleString("es-CO")`:
+
+- Resumen general.
+- Ventas por ciudad.
+- Unidades por producto.
+- Top 3 de productos por valor vendido.
+- Resúmenes diarios de ejemplo: `2026-09-01` (con ventas) y `2026-09-07` (sin ventas).
+
+Para ejecutarlo no hace falta abrir ni modificar el código. Un día sin ventas
+muestra un aviso y todos sus indicadores en cero.
+
+## Preguntas que responde
+
+- ¿Cuánto se vendió y cuántas unidades salieron?
+- ¿Cuántos registros de venta hay y cuál es el ticket promedio?
+- ¿Cuánto ingreso generó cada ciudad?
+- ¿Cuántas unidades se vendieron de cada producto?
+- ¿Cuáles son los tres productos que generaron más ingresos?
+- ¿Cómo cambian los indicadores al consultar un día con ventas o uno sin ventas?
+
+## Reglas de cálculo
+
+- El valor de una venta es `cantidad * precio`.
+- El ticket promedio solo cuenta ventas con cantidad mayor que cero y se redondea
+  al peso más cercano. Si no hay ventas válidas, devuelve `0`.
+- Los nombres de ciudad se normalizan para reunir variantes de mayúsculas y
+  espacios externos bajo una sola clave, conservando las tildes.
+- Los productos se agrupan por su nombre exacto. En los rankings, los empates se
+  resuelven por nombre ascendente en español.
+- `ventasDelDia(ventas, fecha)` selecciona la fecha exacta en formato `YYYY-MM-DD`.
+  Devuelve un arreglo vacío si no hay coincidencias y conserva los datos originales.
+
+## Verificar y depurar
 
 ```sh
 node src/verificar.js
 ```
 
-Compara los indicadores con ciclos y con métodos de arreglo, verifica las agrupaciones,
-los rankings y que las entradas conserven su orden y contenido. Imprime `OK` o
-`DIFERENTE` en cada comprobación y termina con código `1` si encuentra diferencias.
+Compara los indicadores con ciclos y métodos de arreglo, comprueba las agrupaciones,
+los rankings, el filtro diario y la conservación de las entradas. También ejecuta
+el reporte y verifica sus secciones, la ausencia de valores inválidos y de ciudades
+duplicadas, y los ceros del día sin ventas.
+
+Incluye reproducciones controladas de los dos errores reportados. Los mensajes de
+depuración muestran las claves de ciudad antes y después de normalizar, y el
+resultado de dividir `0 / 0` frente al ticket protegido. Ese `NaN` se muestra
+intencionalmente en la prueba de la fórmula defectuosa; el reporte v0.1 devuelve `0`.
+
+Cada comprobación imprime `OK` o `DIFERENTE`. Si alguna falla, el script termina
+con código `1`. La evidencia y las causas reproducidas están en `bitacora.md`.
+
+## Explorar los indicadores individuales
+
+```sh
+node src/explorar.js
+```
+
+Muestra los indicadores y los datos de varias ventas, una venta y una lista vacía.

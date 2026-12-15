@@ -1,12 +1,16 @@
 const { isDeepStrictEqual } = require("node:util");
+const { spawnSync } = require("node:child_process");
+const { join } = require("node:path");
 const { ventas, unaVenta, noVentas } = require("./datos");
 const {
     totalVendido,
     totalVendidoM,
     unidadesVendidas,
     unidadesVendidasM,
+    tiquetPromedio,
     ventasPorCiudad,
     ventasPorCiudadM,
+    ventasDelDia,
     totalPorCiudad,
     unidadesPorProducto,
     rankingProductosPorUnidades,
@@ -128,6 +132,100 @@ verificar("Empate de unidades: nombre ascendente", rankingProductosPorUnidades(e
     { producto: "A", unidades: 1 },
     { producto: "B", unidades: 1 }
 ]);
+// Reproducción controlada: la versión preliminar no está disponible.
+// Agrupar por el texto original permite reproducir el síntoma de Bogotá duplicada.
+const variantesBogota = [
+    { ...ventas[1], ciudad: "Bogotá" },
+    { ...ventas[5], ciudad: " BOGOTÁ " }
+];
+const variantesBogotaOriginales = structuredClone(variantesBogota);
+const gruposSinNormalizar = variantesBogota.reduce((grupos, venta) => {
+    grupos[venta.ciudad] = (grupos[venta.ciudad] ?? 0) + venta.cantidad * venta.precio;
+    return grupos;
+}, Object.create(null));
+const gruposNormalizados = totalPorCiudad(variantesBogota);
+
+console.log("\nDepuración de ciudades:", {
+    entrada: variantesBogota.map(venta => venta.ciudad),
+    clavesSinNormalizar: Object.keys(gruposSinNormalizar),
+    resultadoV01: gruposNormalizados
+});
+verificar("Reproducción: Bogotá se divide en dos claves sin normalización",
+    { ...gruposSinNormalizar }, { "Bogotá": 26000, " BOGOTÁ ": 52000 });
+verificar("v0.1: Bogotá aparece una sola vez y conserva todos sus ingresos",
+    gruposNormalizados, { "Bogotá": 78000 });
+verificar("Agrupar las variantes de Bogotá conserva la entrada",
+    variantesBogota, variantesBogotaOriginales);
+
+const ventasPrimerDia = ventasDelDia(ventas, "2026-09-01");
+verificar("Filtro por fecha: devuelve solo las dos ventas del 1 de septiembre",
+    ventasPrimerDia, [ventas[0], ventas[1]]);
+verificar("Día con ventas: total de ingresos", totalVendido(ventasPrimerDia), 110000);
+verificar("Día con ventas: ticket promedio", tiquetPromedio(ventasPrimerDia), 55000);
+verificar("Filtro por fecha con lista vacía", ventasDelDia(noVentas, "2026-09-01"), []);
+
+const ventasDiaVacio = ventasDelDia(ventas, "2026-09-07");
+// La división sin comprobar el denominador reproduce el segundo error: 0 / 0.
+const promedioSinValidacion = totalVendido(ventasDiaVacio) / ventasDiaVacio.length;
+console.log("\nDepuración del ticket promedio:", {
+    fecha: "2026-09-07",
+    registros: ventasDiaVacio.length,
+    total: totalVendido(ventasDiaVacio),
+    promedioSinValidacion,
+    resultadoV01: tiquetPromedio(ventasDiaVacio)
+});
+verificar("Reproducción: dividir cero entre cero genera NaN",
+    Number.isNaN(promedioSinValidacion), true);
+verificar("Filtro por fecha sin coincidencias", ventasDiaVacio, []);
+verificar("Día sin ventas: todos los indicadores son cero", {
+    registros: ventasDiaVacio.length,
+    unidades: unidadesVendidas(ventasDiaVacio),
+    total: totalVendido(ventasDiaVacio),
+    ticket: tiquetPromedio(ventasDiaVacio)
+}, { registros: 0, unidades: 0, total: 0, ticket: 0 });
+verificar("Ticket promedio con una venta de cantidad cero",
+    tiquetPromedio(ventasDelDia([ventas[7]], "2026-09-04")), 0);
+
+// Ejecutar el informe real también comprueba su salida, además de las funciones.
+const ejecucionReporte = spawnSync(process.execPath, [join(__dirname, "reporte.js")], {
+    encoding: "utf8"
+});
+const salidaReporte = ejecucionReporte.stdout ?? "";
+verificar("Reporte v0.1: termina correctamente", ejecucionReporte.status, 0);
+verificar("Reporte v0.1: sin errores en consola", ejecucionReporte.stderr, "");
+verificar("Reporte v0.1: sin NaN ni undefined",
+    /\b(?:NaN|undefined)\b/.test(salidaReporte), false);
+
+const seccionesEsperadas = [
+    "1. RESUMEN GENERAL",
+    "2. VENTAS POR CIUDAD",
+    "3. UNIDADES POR PRODUCTO",
+    "4. TOP 3 DE PRODUCTOS POR VALOR",
+    "5. RESÚMENES POR DÍA"
+];
+verificar("Reporte v0.1: incluye todas las secciones",
+    seccionesEsperadas.filter(titulo => !salidaReporte.includes(titulo)), []);
+
+const tablaCiudades = salidaReporte.split("2. VENTAS POR CIUDAD")[1]
+    ?.split("3. UNIDADES POR PRODUCTO")[0] ?? "";
+const aparicionesPorCiudad = Object.fromEntries(
+    ["Medellín", "Bogotá", "Cali", "Pereira"].map(ciudad => [
+        ciudad,
+        (tablaCiudades.match(new RegExp(ciudad, "giu")) ?? []).length
+    ])
+);
+verificar("Reporte v0.1: cada ciudad aparece una sola vez",
+    aparicionesPorCiudad, { "Medellín": 1, "Bogotá": 1, "Cali": 1, "Pereira": 1 });
+
+const resumenDiaVacio = salidaReporte.split("Fecha: 2026-09-07")[1] ?? "";
+verificar("Reporte v0.1: día sin ventas con aviso y valores en cero", {
+    aviso: resumenDiaVacio.includes("Sin ventas registradas para esta fecha."),
+    registros: /Registros de venta\s+0\b/.test(resumenDiaVacio),
+    unidades: /Unidades vendidas\s+0\b/.test(resumenDiaVacio),
+    total: /Total vendido\s+\$ 0 COP/.test(resumenDiaVacio),
+    ticket: /Ticket promedio\s+\$ 0 COP/.test(resumenDiaVacio)
+}, { aviso: true, registros: true, unidades: true, total: true, ticket: true });
+
 verificar("Orden y contenido de ventas después de todas las llamadas", ventas, ventasOriginales);
 
 if (diferencias > 0) {

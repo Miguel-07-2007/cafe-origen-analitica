@@ -196,3 +196,121 @@ El caso artificial con cantidades negativas comprueba equivalencia; no establece
 una nueva regla de validación.
 
 Si encuentra una discrepancia, el script imprime `DIFERENTE` y termina con código `1`.
+
+## Entrega v0.1 — 14 de diciembre de 2026
+
+### Reporte de negocio por consola
+
+Se agregó `src/reporte.js`, que integra datos y funciones con `require`.
+Se ejecuta desde la carpeta del proyecto:
+
+```sh
+node src/reporte.js
+```
+
+El informe incluye resumen general, ventas por ciudad, unidades por producto y
+top 3 por valor. Usa `console.log`, `console.table` y plantillas de texto, con los
+importes en pesos colombianos mediante `toLocaleString("es-CO")`.
+
+También muestra dos resúmenes diarios. La nueva función pura
+`ventasDelDia(ventas, fecha)` usa `filter` para seleccionar una fecha exacta sin
+modificar la entrada; devuelve `[]` si no encuentra ventas.
+
+| Indicador | General | 2026-09-01 | 2026-09-07 |
+| --- | ---: | ---: | ---: |
+| Registros de venta | 12 | 2 | 0 |
+| Unidades vendidas | 21 | 3 | 0 |
+| Total vendido (COP) | 985.000 | 110.000 | 0 |
+| Ticket promedio (COP) | 89.545 | 55.000 | 0 |
+
+### Depuración de los errores reportados
+
+La versión actual ya protege ambos casos. No se dispone del código preliminar del
+compañero: las pruebas reproducen los síntomas de forma controlada al omitir esas
+protecciones y los contrastan con las funciones de v0.1. Las causas descritas son
+las comprobadas en estas reproducciones.
+
+#### Error 1: Bogotá aparece dos veces
+
+**Síntoma:** las ventas de una misma ciudad quedan repartidas en dos grupos.
+
+**Entrada que lo produce:** dos ventas con variantes del nombre de Bogotá.
+Se usan copias de los registros `id: 2` e `id: 6`, conservando sus cantidades y precios:
+
+```js
+const variantesBogota = [
+    { ...ventas[1], ciudad: "Bogotá" },
+    { ...ventas[5], ciudad: " BOGOTÁ " }
+];
+```
+
+**Hipótesis:** se está usando el texto original como clave, sin eliminar espacios
+externos ni unificar las mayúsculas.
+
+**Prueba realizada:** en `src/verificar.js` se agrupa primero con
+`grupos[venta.ciudad]` y después con `totalPorCiudad`. Un `console.log` estratégico
+muestra la entrada, las claves sin normalizar y el resultado de v0.1.
+
+- Sin normalizar: `"Bogotá"` acumula `26000` y `" BOGOTÁ "` acumula `52000`.
+- Con la función actual: existe una sola clave, `"Bogotá"`, con `78000`.
+- La comparación profunda confirma que los registros de entrada se conservan.
+
+**Causa:** en la reproducción, las cadenas diferentes se convierten en claves
+diferentes aunque representen la misma ciudad.
+
+**Corrección:** se conserva la normalización existente en `totalPorCiudad`, que
+usa `normalizarCiudad` antes de acumular. Se agregó una prueba de regresión que
+exige exactamente `{ "Bogotá": 78000 }`. El reporte real también comprueba que
+Medellín, Bogotá, Cali y Pereira aparezcan una sola vez cada una.
+
+#### Error 2: ticket promedio inválido en un día sin ventas
+
+**Síntoma:** el ticket promedio muestra `NaN` al consultar una fecha sin registros.
+
+**Entrada que lo produce:** `ventasDelDia(ventas, "2026-09-07")` devuelve `[]`.
+Una fórmula sin protección intenta dividir cero entre cero:
+
+```js
+const promedioSinValidacion = totalVendido(ventasDiaVacio) / ventasDiaVacio.length;
+// 0 / 0 produce NaN.
+```
+
+**Hipótesis:** el promedio se calcula sin comprobar que el denominador sea mayor
+que cero.
+
+**Prueba realizada:** un `console.log` estratégico muestra la fecha, el número de
+registros, el total y los resultados de las dos fórmulas. Se comprueba que
+`Number.isNaN(promedioSinValidacion)` sea `true` y que el resumen actual devuelva
+cero registros, unidades, ingresos y ticket promedio. También se prueba una lista
+que contiene únicamente una venta con cantidad cero.
+
+**Causa:** en la reproducción, la división `0 / 0` genera `NaN`.
+Tener registros tampoco garantiza un denominador válido si ninguno tiene
+cantidad mayor que cero.
+
+**Corrección:** se conserva la protección de `tiquetPromedio`: selecciona ventas
+con cantidad mayor que cero y devuelve `0` antes de dividir si no hay ninguna.
+El reporte muestra además el mensaje «Sin ventas registradas para esta fecha».
+Las pruebas nuevas verifican estos casos y los valores en cero de la salida real.
+
+### Evidencia de ejecución
+
+Se ejecutaron ambos comandos:
+
+```sh
+node src/reporte.js
+node src/verificar.js
+```
+
+- **Reporte:** código de salida `0`, todas las secciones presentes, sin `NaN`,
+  `undefined` ni ciudades duplicadas.
+- **Días de ejemplo:** el 1 de septiembre muestra ingresos por `110000` y ticket
+  de `55000`; el 7 de septiembre muestra el aviso y todos los indicadores en cero.
+- **Verificador:** 85 comprobaciones correctas y código de salida `0`.
+
+Los registros de depuración del verificador muestran `NaN` únicamente en la
+reproducción intencional de la fórmula defectuosa. El informe de negocio no lo muestra.
+
+El `README.md` describe el proyecto, su ejecución, sus reglas y las preguntas que
+responde. La entrega queda lista para crear el commit de este MiniReto con un
+mensaje que identifique la versión v0.1 y después hacer push.
