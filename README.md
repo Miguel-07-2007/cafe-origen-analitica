@@ -68,6 +68,14 @@ intencionalmente en la prueba de la fórmula defectuosa; el reporte v0.1 devuelv
 Cada comprobación imprime `OK` o `DIFERENTE`. Si alguna falla, el script termina
 con código `1`. La evidencia y las causas reproducidas están en `bitacora.md`.
 
+## Medir operaciones
+
+```sh
+node src/medir.js
+```
+
+Muestra el conteo instrumentado de operaciones para varios tamaños de ventas.
+
 ## Explorar los indicadores individuales
 
 ```sh

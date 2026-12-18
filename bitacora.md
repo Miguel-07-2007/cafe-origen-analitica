@@ -314,3 +314,43 @@ reproducción intencional de la fórmula defectuosa. El informe de negocio no lo
 El `README.md` describe el proyecto, su ejecución, sus reglas y las preguntas que
 responde. La entrega queda lista para crear el commit de este MiniReto con un
 mensaje que identifique la versión v0.1 y después hacer push.
+
+## Predicción de crecimiento de operaciones
+
+Antes de ejecutar la medición, predigo que al multiplicar `n` por 10:
+
+- `totalVendido` visitará 10 veces más ventas: crecimiento lineal, O(n).
+- `ventaMayor` visitará 10 veces más ventas y hará 10 veces más comparaciones,
+  aproximadamente: crecimiento lineal, O(n).
+- `totalPorCiudad` visitará 10 veces más ventas: crecimiento lineal, O(n).
+- `primeraVenta` consultará la primera posición una vez sin importar `n`:
+  crecimiento constante, O(1).
+
+### Comparación con los resultados
+
+Ejecuté `node src/medir.js` después de anotar la predicción. Los conteos fueron:
+
+| n | `totalVendido` | `ventaMayor` | `totalPorCiudad` | `primeraVenta` |
+|---:|---:|---:|---:|---:|
+| 100 | 100 | 199 | 100 | 1 |
+| 1.000 | 1.000 | 1.999 | 1.000 | 1 |
+| 10.000 | 10.000 | 19.999 | 10.000 | 1 |
+| 100.000 | 100.000 | 199.999 | 100.000 | 1 |
+
+Al multiplicar `n` por 10, `totalVendido` y `totalPorCiudad` cuentan exactamente
+10 veces más visitas. `ventaMayor` cuenta una visita inicial y, para cada venta
+restante, una visita y una comparación (`2n - 1` operaciones); sus conteos son
+aproximadamente 10 veces mayores. `primeraVenta` conserva una operación para
+todos los tamaños.
+
+### Clasificación Big O
+
+- **`totalVendido`: O(n).** Su ciclo visita cada venta una sola vez; el contador
+  aumenta una vez por visita.
+- **`ventaMayor`: O(n).** Recorre las ventas desde la segunda, visitando cada una
+  y comparando su valor con el mayor actual. Aunque cuenta dos operaciones por
+  iteración, el conteo es `2n - 1`, que sigue siendo lineal, no O(n²).
+- **`totalPorCiudad`: O(n).** Su ciclo procesa cada venta una vez para normalizar
+  la ciudad y acumular el total.
+- **`primeraVenta`: O(1).** Solo consulta la posición cero, sin recorrer el
+  arreglo; por eso el contador es 1 aunque cambie `n`.

@@ -28,6 +28,15 @@ function totalVendido(ventas) {
     return total;
 }
 
+function totalVendidoInstrumentado(ventas, contador) {
+    let total = 0;
+    for (const venta of ventas) {
+        contador.operaciones += 1;
+        total += valorVenta(venta);
+    }
+    return total;
+}
+
 function unidadesVendidas(ventas) {
     let unidadesVendidas = 0;
     for (const venta of ventas) {
@@ -47,6 +56,24 @@ function ventaMayor(ventas) {
         }
     }
     return ventaMayor;
+}
+
+function ventaMayorInstrumentada(ventas, contador) {
+    if (ventas.length === 0) {
+        return null;
+    }
+
+    let mayor = ventas[0];
+    contador.operaciones += 1;
+    for (let indice = 1; indice < ventas.length; indice += 1) {
+        const venta = ventas[indice];
+        contador.operaciones += 1;
+        contador.operaciones += 1;
+        if (valorVenta(venta) > valorVenta(mayor)) {
+            mayor = venta;
+        }
+    }
+    return mayor;
 }
 
 function tiquetPromedio(ventas) {
@@ -111,6 +138,21 @@ function totalPorCiudad(ventas) {
     return { ...totales };
 }
 
+function totalPorCiudadInstrumentado(ventas, contador) {
+    const totales = Object.create(null);
+    for (const venta of ventas) {
+        contador.operaciones += 1;
+        const ciudad = normalizarCiudad(venta.ciudad);
+        totales[ciudad] = (totales[ciudad] ?? 0) + valorVenta(venta);
+    }
+    return { ...totales };
+}
+
+function primeraVenta(ventas, contador) {
+    contador.operaciones += 1;
+    return ventas[0] ?? null;
+}
+
 function unidadesPorProducto(ventas) {
     const unidades = ventas.reduce((diccionario, venta) => {
         diccionario[venta.producto] = (diccionario[venta.producto] ?? 0) + venta.cantidad;
@@ -153,8 +195,10 @@ module.exports = {
     productoEnPosicion,
     valorVenta,
     totalVendido,
+    totalVendidoInstrumentado,
     unidadesVendidas,
     ventaMayor,
+    ventaMayorInstrumentada,
     tiquetPromedio,
     ventasPorCiudad,
     ventasDelDia,
@@ -162,6 +206,8 @@ module.exports = {
     unidadesVendidasM,
     ventasPorCiudadM,
     totalPorCiudad,
+    totalPorCiudadInstrumentado,
+    primeraVenta,
     unidadesPorProducto,
     rankingProductosPorUnidades,
     topProductosPorValor
