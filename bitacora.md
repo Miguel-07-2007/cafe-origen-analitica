@@ -439,3 +439,20 @@ Para el servidor con memoria limitada dejo como opción de producción
 `totalCiudadUnaPasada`: conserva O(n) de tiempo y reduce el espacio adicional a
 O(1). Mantengo la versión encadenada para comparar y porque puede ser más fácil
 de leer, pero no es la que usaría para procesar historiales grandes.
+
+## Revisión del informe v0.2
+
+Un agente de revisión independiente observó que la normalización de ciudad
+depende de la longitud del nombre. Actualicé `RENDIMIENTO.md` para expresar
+O(nm) cuando esa longitud varía y aclarar que, con los nombres acotados del
+generador, se reduce a O(n).
+
+La revisión también cuestionó O(n³) para `clientesRecurrentes`. Al revisar el
+código, mantengo esa cota: `includes` se ejecuta en cada pareja coincidente,
+incluso después de agregar ese cliente. Si primero se procesan muchos clientes
+con dos compras y luego un cliente con muchas compras, los pares de este último
+vuelven a escanear una lista larga: O(n²) pares por O(n) búsqueda. Para los
+datos aleatorios del generador, la medición observada se acerca a O(n²).
+
+El historial de Git conserva commits separados para los MiniRetos 5, 6 y 7:
+`498dd99`, `13bc29f` y `c97e5f9`.

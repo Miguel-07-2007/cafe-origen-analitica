@@ -1,0 +1,138 @@
+# Rendimiento del motor de analítica
+
+Este informe clasifica todas las funciones de `src/analitica.js`. `n` es el
+número de ventas, `c` las ciudades distintas, `p` los productos distintos, `r`
+los clientes recurrentes y `m` la longitud máxima de un nombre de ciudad.
+
+## Tabla de funciones
+
+Los tiempos son promedios locales sobre el mismo conjunto aleatorio de 10.000
+ventas, con la generación fuera del cronómetro, una ejecución de calentamiento
+y cinco mediciones (tres para `clientesRecurrentes`). Los valores muy pequeños
+quedan por debajo de la resolución útil del cronómetro. Los contadores del
+MiniReto 5 son conteos de visitas/comparaciones, no milisegundos.
+
+| Función | Qué hace | Tiempo | Espacio adicional | Justificación | Evidencia con 10.000 ventas |
+|---|---|---|---|---|---|
+| `primerRegistro` | Devuelve la primera venta. | O(1) | O(1) | Lee un índice. | <0,001 ms |
+| `ultimoRegistro` | Devuelve la última venta. | O(1) | O(1) | Lee un índice calculado desde `length`. | <0,001 ms |
+| `productoEnPosicion` | Lee el producto de una posición. | O(1) | O(1) | Acceso y lectura de una propiedad. | <0,001 ms |
+| `valorVenta` | Multiplica cantidad por precio. | O(1) | O(1) | Dos lecturas y una multiplicación. | <0,001 ms |
+| `totalVendido` | Suma el valor de todas las ventas. | O(n) | O(1) | Un ciclo y un acumulador. | 0,964 ms; 10.000 visitas |
+| `totalVendidoInstrumentado` | Suma valores y cuenta visitas. | O(n) | O(1) | Un ciclo; el contador es recibido. | 0,262 ms; 10.000 operaciones |
+| `unidadesVendidas` | Suma las unidades. | O(n) | O(1) | Un ciclo y un acumulador. | 0,204 ms |
+| `ventaMayor` | Busca la venta de mayor valor. | O(n) | O(1) | Compara cada venta con el máximo actual. | 0,255 ms |
+| `ventaMayorInstrumentada` | Busca el máximo y cuenta visitas/comparaciones. | O(n) | O(1) | Un recorrido; el contador aumenta `2n - 1`. | 0,176 ms; 19.999 operaciones |
+| `tiquetPromedio` | Filtra ventas válidas y calcula el promedio. | O(n) | O(n) | Crea `ventasValidas` y vuelve a recorrerlas al sumar. | 0,418 ms |
+| `ventasPorCiudad` | Suma ventas de una ciudad. | O(nm) | O(m) | Delega al ciclo único; normaliza cada nombre comparado. | 0,386 ms |
+| `totalCiudadCadena` | Normaliza, filtra y suma ventas de una ciudad. | O(nm) | O(nm) | Cuatro etapas; crea tres arreglos y registros/ciudades normalizadas temporales. | 0,648 ms |
+| `totalCiudadUnaPasada` | Suma ventas de una ciudad en un ciclo. | O(nm) | O(m) | Un ciclo y un acumulador, sin arreglos intermedios; normaliza cada ciudad. | 0,395 ms; 10.000 visitas |
+| `ventasDelDia` | Devuelve ventas de una fecha. | O(n) | O(n) | `filter` revisa todas las ventas y crea un arreglo resultado. | 0,260 ms |
+| `totalVendidoM` | Suma valores usando `map` y `reduce`. | O(n) | O(n) | `map` crea un arreglo de valores. | 0,241 ms |
+| `unidadesVendidasM` | Suma unidades con `reduce`. | O(n) | O(1) | `reduce` mantiene solo el acumulador. | 0,101 ms |
+| `ventasPorCiudadM` | Filtra una ciudad y suma sus ventas. | O(nm) | O(n + m) | `filter` normaliza nombres y crea ventas coincidentes; `totalVendidoM` crea otro arreglo. | 0,396 ms |
+| `normalizarCiudad` | Recorta, cambia mayúsculas y separa palabras. | O(m) | O(m) | `split` y `map` crean arreglos según el nombre. | No se mide aparte; se invoca por ciudad procesada. |
+| `totalPorCiudad` | Agrupa ingresos por ciudad. | O(nm) | O(c·m), peor caso O(nm) | Recorre ventas, normaliza cada nombre y guarda un acumulador por ciudad distinta. | 2,500 ms |
+| `totalPorCiudadInstrumentado` | Agrupa ingresos y cuenta visitas. | O(nm) | O(c·m), peor caso O(nm) | Igual que la agrupación; el contador es externo. | 2,413 ms; 10.000 operaciones |
+| `primeraVenta` | Devuelve la primera venta y cuenta la operación. | O(1) | O(1) | Lee un índice. | 0,002 ms; 1 operación |
+| `clientesRecurrentes` | Devuelve clientes que aparecen más de una vez. | O(n³) peor caso; patrón medido cercano a O(n²) | O(r), peor caso O(n) | Cada par coincidente vuelve a llamar `includes`; puede haber O(n²) pares y cada búsqueda recorrer O(r). | 300,365 ms; 49.995.000 comparaciones de pares más búsquedas |
+| `unidadesPorProducto` | Acumula unidades por producto. | O(n) | O(p), peor caso O(n) | Un ciclo/reducción y un acumulador por producto. | 0,279 ms |
+| `rankingProductosPorUnidades` | Ordena productos por unidades. | O(n + p log p) | O(p) | Agrupa ventas, crea arreglos de productos y los ordena. | 0,214 ms |
+| `topProductosPorValor` | Ordena productos por valor y devuelve hasta k. | O(n + p log p) | O(p) | Agrupa, crea arreglos, ordena y recorta el resultado. | 0,235 ms |
+
+En las funciones instrumentadas, los contadores de visitas de MiniReto 5 fueron
+10.000 para `totalVendidoInstrumentado` y `totalPorCiudadInstrumentado`, 19.999
+para `ventaMayorInstrumentada` y 1 para `primeraVenta`. En la generación actual
+hay cinco ciudades y cinco productos, así que `m`, `c` y `p` permanecen acotados;
+por eso `O(nm)` se comporta como O(n), y los diccionarios ocupan O(1) respecto
+a `n`. Las cotas más generales de la tabla cubren entradas no acotadas.
+
+El peor caso cúbico de `clientesRecurrentes` se alcanza, por ejemplo, poniendo
+primero n/3 clientes con dos ventas cada uno y después n/3 ventas de otro
+cliente. La primera parte llena `recurrentes`; cada par coincidente del último
+grupo vuelve a buscar en una lista de tamaño O(n).
+
+## Proyección a 1.000.000 de ventas
+
+Para las funciones que procesan ventas, proyecto el promedio de 10.000 ventas
+multiplicado por 100 cuando el generador mantiene acotadas las ciudades y
+productos. Para las de acceso constante no cambia el tiempo. Estas estimaciones
+suponen el generador actual y el mismo entorno; no son garantías de producción.
+
+| Reporte/función | Estimación para 1.000.000 |
+|---|---:|
+| `totalVendido` | 96,4 ms |
+| `totalVendidoInstrumentado` | 26,2 ms |
+| `unidadesVendidas` | 20,4 ms |
+| `ventaMayor` | 25,5 ms |
+| `ventaMayorInstrumentada` | 17,6 ms |
+| `tiquetPromedio` | 41,8 ms |
+| `ventasPorCiudad` | 38,6 ms |
+| `totalCiudadCadena` | 64,8 ms |
+| `totalCiudadUnaPasada` | 39,5 ms |
+| `ventasDelDia` | 26,0 ms |
+| `totalVendidoM` | 24,1 ms |
+| `unidadesVendidasM` | 10,1 ms |
+| `ventasPorCiudadM` | 39,6 ms |
+| `totalPorCiudad` | 250 ms |
+| `totalPorCiudadInstrumentado` | 241,3 ms |
+| `unidadesPorProducto` | 27,9 ms |
+| `rankingProductosPorUnidades` | 21,4 ms |
+| `topProductosPorValor` | 23,5 ms |
+| `primerRegistro`, `ultimoRegistro`, `productoEnPosicion`, `valorVenta`, `primeraVenta` | Menos de 0,001 ms; O(1) |
+| `clientesRecurrentes` | Aproximadamente 80,4 minutos según la medición de 100.000 ventas (48,238 s × 100). La medición promedio de 10.000 ventas proyecta unos 50 minutos. |
+
+La proyección de clientes recurrentes usa la tendencia cuadrática del generador:
+en MiniReto 6, 16.000 ventas tardaron 918,973 ms; se estimaron 35,9 s para
+100.000 y se midieron 48,238 s. En el patrón adverso que activa el peor caso
+O(n³), multiplicar 100.000 por 10 podría multiplicar el tiempo hasta por 1.000;
+eso equivaldría aproximadamente a 13,4 horas desde la medición de 100.000.
+Esta última cifra es una extrapolación de orden de crecimiento, no una prueba
+ejecutada.
+
+Para `rankingProductosPorUnidades` y `topProductosPorValor`, la estimación usa
+el catálogo fijo de cinco productos. Con productos no acotados, el costo de
+ordenar puede crecer hasta O(n log n).
+
+## Riesgos
+
+1. **`clientesRecurrentes` — muy alto.** Hace comparación de pares y llama a
+   `includes` dentro del ciclo. El peor caso es O(n³); con los datos aleatorios
+   del generador ya tardó 48,238 s con 100.000 ventas. `includes` se ejecuta en
+   cada par coincidente, incluso si ese cliente ya está en la lista.
+2. **Rankings con catálogo variable — alto.** `rankingProductosPorUnidades` y
+   `topProductosPorValor` ordenan los productos; con p no acotado pueden llegar
+   a O(n log n). En el generador actual p=5 y el costo observado es lineal.
+3. **Métodos que crean arreglos lineales — medio.** `totalCiudadCadena`,
+   `ventasPorCiudadM`, `tiquetPromedio`, `totalVendidoM` y `ventasDelDia`
+   recorren varias veces o retienen datos intermedios de tamaño O(n).
+4. **Agrupaciones — medio-bajo.** `totalPorCiudad` y `unidadesPorProducto`
+   mantienen acumuladores por clave distinta; su memoria es O(c) u O(p), y en
+   entradas no acotadas puede crecer hasta O(n).
+5. **Recorridos lineales de una pasada — bajo.** Suman o comparan en O(n) con
+   nombres acotados y usan espacio constante respecto a ventas, por lo que su
+   crecimiento es predecible.
+6. **Accesos directos — muy bajo.** `primerRegistro`, `ultimoRegistro`,
+   `productoEnPosicion`, `valorVenta` y `primeraVenta` son O(1).
+
+El orden prioriza el crecimiento temporal de peor caso y luego el espacio
+adicional que puede retenerse simultáneamente; los tiempos de una máquina no
+cambian las clases Big O.
+
+## Plan de optimización
+
+Optimizar primero `clientesRecurrentes`. El código vuelve a comparar pares de
+ventas y, al hallar coincidencias, busca repetidamente en `recurrentes` con
+`includes`. Se puede mantener un `Map` de conteos por cliente durante un único
+recorrido y al final devolver los que tengan más de una compra. Así se evita
+volver a comparar pares y buscar desde el inicio de una lista; el objetivo
+sería O(n) tiempo y O(c) memoria. Esta mejora queda como propuesta, no está
+implementada.
+
+## Fuentes de evidencia
+
+- MiniReto 5: conteos instrumentados a 100, 1.000, 10.000 y 100.000 ventas.
+- MiniReto 6: tiempos con 1.000, 2.000, 4.000, 8.000, 16.000 y 100.000 ventas;
+  la bitácora guarda la traza, predicción y comparación.
+- MiniReto 7: ambas versiones de `totalCiudad` devolvieron 121.886.000 con
+  10.000 ventas generadas; la bitácora describe los recorridos y arreglos.
