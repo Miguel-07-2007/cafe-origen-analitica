@@ -72,9 +72,11 @@ con código `1`. La evidencia y las causas reproducidas están en `bitacora.md`.
 
 ```sh
 node src/medir.js
+node src/medir-recurrentes.js
 ```
 
-Muestra el conteo instrumentado de operaciones para varios tamaños de ventas.
+Muestra el conteo instrumentado de operaciones y mide los tiempos de clientes
+recurrentes en varios tamaños de ventas.
 
 ## Explorar los indicadores individuales
 

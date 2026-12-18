@@ -12,6 +12,7 @@ const {
     ventasPorCiudadM,
     ventasDelDia,
     totalPorCiudad,
+    clientesRecurrentes,
     unidadesPorProducto,
     rankingProductosPorUnidades,
     topProductosPorValor
@@ -74,6 +75,7 @@ for (const caso of casos) {
 
 verificar("Total vendido esperado", totalVendidoM(ventas), 985000);
 verificar("Unidades vendidas esperadas", unidadesVendidasM(ventas), 21);
+verificar("Clientes recurrentes del Día 1", clientesRecurrentes(ventas), ["C01", "C02", "C03"]);
 verificar("Total por ciudad: exactamente cuatro grupos sin duplicados", totalPorCiudad(ventas), {
     "Medellín": 356000,
     "Bogotá": 276000,

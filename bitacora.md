@@ -354,3 +354,50 @@ todos los tamaños.
   la ciudad y acumular el total.
 - **`primeraVenta`: O(1).** Solo consulta la posición cero, sin recorrer el
   arreglo; por eso el contador es 1 aunque cambie `n`.
+
+## Clientes recurrentes
+
+Antes de medir, predigo que al duplicar n el tiempo será aproximadamente cuatro
+veces mayor, por las comparaciones de todos los pares.
+
+Traza para clientes A, B, A, C, B:
+
+- i=0: 4 comparaciones entre clientes; A se agrega.
+- i=1: 3 comparaciones; B se agrega.
+- i=2: 2 comparaciones; A ya está agregado.
+- i=3: 1 comparación.
+
+Total: 10 comparaciones directas, en general `n(n - 1) / 2`. `includes` agrega
+2 comparaciones más en esta traza.
+
+La función devuelve C01, C02 y C03 con los 12 datos del Día 1. Al duplicar n,
+los tiempos observados crecieron aproximadamente cuatro veces, como se espera
+del trabajo cuadrático de comparar pares:
+
+| n | Tiempo |
+|---:|---:|
+| 1.000 | 7,339 ms |
+| 2.000 | 21,069 ms |
+| 4.000 | 69,872 ms |
+| 8.000 | 293,459 ms |
+| 16.000 | 918,973 ms |
+
+Los factores entre tamaños consecutivos fueron 2,9; 3,3; 4,2 y 3,1. Varían por
+el ruido de ejecución y la generación aleatoria de clientes, pero muestran la
+tendencia cuadrática.
+
+Con 16.000 ventas, la proyección cuadrática para 100.000 fue 35,9 s, menos de
+dos minutos; ejecutarla tardó 48,2 s. Para un millón, usando el tiempo medido de
+100.000: `48.238,026 ms * (1.000.000 / 100.000)² = 4.823.802,6 ms`, alrededor de
+80,4 minutos. No ejecuté el millón.
+
+`includes` también busca en una lista y puede tomar O(n). En el peor caso, hay
+muchas coincidencias mientras la lista de recurrentes ya es grande, lo que
+puede elevar el costo total a O(n³), aunque los pares del ciclo anidado por sí
+solos hacen O(n²). El generador reparte compras entre muchos clientes, por eso
+la medición se acerca al crecimiento cuadrático.
+
+**Conclusión para la gerente:** al aumentar el historial, el reporte tiene que
+comparar muchas más parejas de compras. En la prueba, 100.000 ventas tardaron
+casi un minuto, y un millón podría tardar alrededor de 80 minutos; por eso el
+reporte parece quedarse pensando con historiales grandes.

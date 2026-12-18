@@ -153,6 +153,19 @@ function primeraVenta(ventas, contador) {
     return ventas[0] ?? null;
 }
 
+function clientesRecurrentes(ventas) {
+    const recurrentes = [];
+    for (let i = 0; i < ventas.length; i += 1) {
+        for (let j = i + 1; j < ventas.length; j += 1) {
+            if (ventas[i].cliente === ventas[j].cliente
+                && !recurrentes.includes(ventas[i].cliente)) {
+                recurrentes.push(ventas[i].cliente);
+            }
+        }
+    }
+    return recurrentes;
+}
+
 function unidadesPorProducto(ventas) {
     const unidades = ventas.reduce((diccionario, venta) => {
         diccionario[venta.producto] = (diccionario[venta.producto] ?? 0) + venta.cantidad;
@@ -208,6 +221,7 @@ module.exports = {
     totalPorCiudad,
     totalPorCiudadInstrumentado,
     primeraVenta,
+    clientesRecurrentes,
     unidadesPorProducto,
     rankingProductosPorUnidades,
     topProductosPorValor
