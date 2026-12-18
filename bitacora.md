@@ -401,3 +401,41 @@ la medición se acerca al crecimiento cuadrático.
 comparar muchas más parejas de compras. En la prueba, 100.000 ventas tardaron
 casi un minuto, y un millón podría tardar alrededor de 80 minutos; por eso el
 reporte parece quedarse pensando con historiales grandes.
+
+## Complejidad espacial del reporte por ciudad
+
+Con 10.000 ventas generadas, `totalCiudadCadena` y `totalCiudadUnaPasada`
+devolvieron ambas `121886000` para Medellín.
+
+La versión encadenada normaliza con `map`, filtra con `filter`, calcula valores
+con otro `map` y suma con `reduce`: hace hasta cuatro recorridos y crea tres
+arreglos intermedios, además de un registro temporal por venta. Su tiempo es
+O(4n), que se simplifica a O(n) porque se ignoran las constantes; su espacio
+adicional es O(n). La versión de un ciclo
+hace un recorrido, crea cero arreglos y usa O(1) espacio adicional. También es
+O(n) en tiempo.
+
+Para el motor, O(1) de espacio adicional: `primerRegistro`, `ultimoRegistro`,
+`productoEnPosicion`, `valorVenta`, `totalVendido`,
+`totalVendidoInstrumentado`, `unidadesVendidas`, `ventaMayor`,
+`ventaMayorInstrumentada`, `unidadesVendidasM`, `ventasPorCiudad`,
+`totalCiudadUnaPasada` y `primeraVenta`.
+
+Usan O(n) en el peor caso: `tiquetPromedio`, `totalCiudadCadena`, `ventasDelDia`,
+`totalVendidoM`, `ventasPorCiudadM`, `totalPorCiudad`,
+`totalPorCiudadInstrumentado`, `clientesRecurrentes`, `unidadesPorProducto`,
+`rankingProductosPorUnidades` y `topProductosPorValor`. Las primeras crean
+arreglos; `totalPorCiudad` guarda un acumulador por ciudad distinta y
+`unidadesPorProducto` uno por producto distinto. `topProductosPorValor` guarda
+un valor por producto, crea arreglos para ordenar y devuelve hasta k resultados;
+aunque k sea pequeño, primero procesa todos los productos. Si hay p productos
+distintos, ambos rankings usan O(p), con p ≤ n.
+
+`normalizarCiudad` usa O(m) espacio temporal por la cadena y las palabras que
+separan, donde m es la longitud del nombre; es constante respecto al número de
+ventas cuando los nombres tienen longitud acotada.
+
+Para el servidor con memoria limitada dejo como opción de producción
+`totalCiudadUnaPasada`: conserva O(n) de tiempo y reduce el espacio adicional a
+O(1). Mantengo la versión encadenada para comparar y porque puede ser más fácil
+de leer, pero no es la que usaría para procesar historiales grandes.

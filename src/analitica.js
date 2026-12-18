@@ -90,6 +90,22 @@ function tiquetPromedio(ventas) {
 }
 
 function ventasPorCiudad(ventas, ciudad) {
+    return totalCiudadUnaPasada(ventas, ciudad);
+}
+
+function totalCiudadCadena(ventas, ciudad) {
+    const ciudadNormalizada = ciudad.trim().toLowerCase();
+    return ventas
+        .map(venta => ({
+            venta,
+            ciudad: venta.ciudad.trim().toLowerCase()
+        }))
+        .filter(registro => registro.ciudad === ciudadNormalizada)
+        .map(registro => valorVenta(registro.venta))
+        .reduce((total, valor) => total + valor, 0);
+}
+
+function totalCiudadUnaPasada(ventas, ciudad) {
     let total = 0;
     const ciudadNormalizada = ciudad.trim().toLowerCase();
     for (const venta of ventas) {
@@ -214,6 +230,8 @@ module.exports = {
     ventaMayorInstrumentada,
     tiquetPromedio,
     ventasPorCiudad,
+    totalCiudadCadena,
+    totalCiudadUnaPasada,
     ventasDelDia,
     totalVendidoM,
     unidadesVendidasM,
