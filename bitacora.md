@@ -374,11 +374,14 @@ La traza se realizó con los clientes A, B, A, C, B:
 
 - i=0: 4 comparaciones entre clientes; A se agrega.
 - i=1: 3 comparaciones; B se agrega.
-- i=2: 2 comparaciones; A ya está agregado.
-- i=3: 1 comparación.
+- i=2: 2 comparaciones; sin coincidencias.
+- i=3: 1 comparación; sin coincidencias.
+- i=4: 0 comparaciones.
 
-Total: 10 comparaciones directas, en general `n(n - 1) / 2`. `includes` agrega
-2 comparaciones más en esta traza.
+Total: 10 comparaciones directas entre ventas, en general `n(n - 1) / 2`.
+`includes` se invoca dos veces: primero sobre `[]` y después sobre `["A"]`.
+Estas búsquedas añaden una comparación entre clientes, para un total de 11
+en esta traza.
 
 Se comprobó que la función devuelve C01, C02 y C03 con los 12 datos del Día 1.
 Al duplicar n, se observó una tendencia de crecimiento cercana a cuatro veces el
@@ -468,3 +471,147 @@ datos aleatorios del generador, la medición observada se acerca a O(n²).
 
 Los MiniRetos 5, 6 y 7 quedaron registrados en commits separados:
 `498dd99`, `13bc29f` y `c97e5f9`.
+
+## MiniReto 9 — Clientes recurrentes en tiempo lineal — 20 de diciembre de 2026
+
+### 1. Entender
+
+- **Entrada:** un arreglo de ventas con el código de cliente en `cliente`.
+- **Salida:** los códigos de los clientes con más de un registro de compra, sin
+  duplicados. `comprasPorCliente` devuelve un `Map` con el conteo de cada cliente.
+- **Restricciones:** conservar los registros y su orden, mantener la función
+  original para comparar y procesar 100.000 ventas en menos de un segundo con las
+  versiones optimizadas. El orden de los clientes devueltos puede cambiar.
+- **Regla conservada:** cada registro cuenta como una compra, incluida una venta
+  con cantidad cero. La recurrencia depende del código de cliente, no de las unidades.
+
+### 2. Ejemplos y casos borde
+
+Los ejemplos muestran la secuencia de clientes de las ventas. La salida esperada
+está ordenada para facilitar la comparación.
+
+| Clientes de entrada | Recurrentes esperados | Caso |
+| --- | --- | --- |
+| `[]` | `[]` | Sin ventas |
+| `A` | `[]` | Una venta |
+| `A, B, C` | `[]` | Ningún cliente repite |
+| `A, A, A` | `["A"]` | Varias compras del mismo cliente, sin duplicar la salida |
+| `A, B, B, A, C` | `["A", "B"]` | Distinto orden de primera compra y de repetición |
+| 12 ventas del Día 1 | `["C01", "C02", "C03"]` | Datos del proyecto |
+
+También se compararon las tres versiones con un mismo conjunto de 5.000 ventas
+generadas con `generarVentas` del MiniReto 5.
+
+### 3. Fuerza bruta
+
+La función original `clientesRecurrentes` compara todas las parejas de ventas:
+`n(n - 1) / 2` comparaciones directas. Con 1.000 ventas son 499.500 comparaciones;
+con 10.000 son 49.995.000. Este trabajo es O(n²).
+
+Cada pareja coincidente vuelve a ejecutar `recurrentes.includes`, que busca en
+la lista de resultados incluso si el cliente ya fue agregado. Este costo puede
+elevar el peor caso a O(n³). En los datos aleatorios del generador se observó un
+patrón cercano al cuadrático. La memoria de la original es O(r), donde r es la
+cantidad de clientes recurrentes.
+
+### 4. Optimizar
+
+Se reemplazó la comparación de parejas por el almacenamiento de información
+obtenida durante un recorrido:
+
+- **Set:** `vistos` guarda los clientes encontrados. Si `vistos.has(cliente)` es
+  verdadero, se agrega el código a `recurrentes`; ambos conjuntos usan `add`.
+  El segundo conjunto evita duplicados sin recorrer una lista.
+- **Map:** se guarda un conteo por cliente con `has`, `get` y `set`. Después se
+  recorren los conteos una sola vez y se seleccionan los mayores que uno.
+
+Con operaciones de búsqueda e inserción O(1) en promedio, la versión Set toma
+O(n) y la versión Map O(n + u), que se simplifica a O(n), donde u es el número
+de clientes distintos y u ≤ n. No hay ordenamiento dentro de estas funciones.
+
+### 5. Implementar
+
+Se agregaron y exportaron tres funciones en `src/analitica.js`:
+
+- `clientesRecurrentesSet(ventas)`: devuelve un arreglo a partir de los dos Set.
+- `comprasPorCliente(ventas)`: devuelve el Map de conteos.
+- `clientesRecurrentesMap(ventas)`: usa ese Map para devolver los clientes con
+  más de una compra. Su tiempo incluye el conteo y la selección.
+
+Con los datos del Día 1, el Map contiene `C01: 3`, `C02: 2`, `C03: 2` y una
+compra para cada cliente de `C04` a `C08`.
+
+La versión Set devuelve los clientes en el orden de su segunda aparición; la
+versión Map, en el orden de su primera aparición. En el caso `A, B, B, A, C`,
+el Set devuelve `["B", "A"]` y el Map `["A", "B"]`: ambos representan los mismos
+clientes. El orden se ajusta únicamente en las comprobaciones.
+
+### 6. Probar y medir
+
+Se ejecutaron los siguientes comandos:
+
+```sh
+node src/verificar.js
+node src/medir-recurrentes-lineales.js
+```
+
+**Resultado del verificador: 123 comprobaciones correctas, código de salida `0`.**
+
+Las tres versiones coincidieron con los datos del Día 1, los casos borde y las
+5.000 ventas generadas. Las comparaciones usan resultados ordenados con `sort`.
+La comprobación de duplicados compara `new Set(resultado).size` con la longitud
+del resultado. También se verificaron los conteos del Map, la suma de las 5.000
+compras y la conservación del contenido y del orden de las entradas.
+
+La medición se realizó con Node.js v26.13.1, Windows x64 y un procesador AMD Ryzen
+9 270 con Radeon 780M Graphics. Para cada tamaño se generó un único conjunto de
+ventas compartido por las versiones. Se realizó un calentamiento y cinco
+mediciones por función. Se usaron `console.time` y `console.timeEnd`, junto con
+`process.hrtime.bigint` para registrar los valores de la tabla. La generación,
+el ordenamiento de resultados, las comparaciones y la salida por consola quedaron
+fuera del intervalo registrado con `hrtime`.
+
+| Ventas | Original (ms) | Set (ms) | Map completo (ms) |
+| ---: | ---: | ---: | ---: |
+| 1.000 | 2,289 | 0,095 | 0,097 |
+| 10.000 | 188,909 | 0,614 | 0,722 |
+| 100.000 | Omitida | 5,861 | 6,843 |
+
+La tabla contiene medianas de cinco ejecuciones. La original se limitó a 10.000
+ventas por su costo; no se presentó una estimación como si fuera una medición.
+El conteo aislado `comprasPorCliente` tuvo una mediana de 0,254 ms con 10.000 ventas.
+
+Al multiplicar la entrada por diez, el tiempo de la original se multiplicó por
+82,5 en el primer salto. Los factores de Set fueron 6,5 y 9,5; los de Map, 7,4
+y 9,5. Los tiempos varían por el calentamiento, las optimizaciones del motor de
+JavaScript y la distribución aleatoria de clientes. El crecimiento observado
+de las nuevas versiones es compatible con sus recorridos lineales, frente a
+las comparaciones de parejas de la original.
+
+Con 100.000 ventas, los máximos de las cinco mediciones fueron **7,684 ms para
+Set** y **10,200 ms para Map**. Ambas versiones cumplieron el límite de 1.000 ms
+en todas las mediciones locales. El script también confirmó la igualdad de sus
+resultados con 100.000 ventas.
+
+### Intercambio entre tiempo y memoria
+
+| Versión | Tiempo | Espacio adicional |
+| --- | --- | --- |
+| Original | O(n³) en el peor caso; patrón medido cercano a O(n²) | O(r) |
+| Set | O(n) en promedio | O(u + r), equivalente a O(u) |
+| Map con selección de recurrentes | O(n + u) en promedio, equivalente a O(n) | O(u + r), equivalente a O(u) |
+
+Las nuevas versiones almacenan información de todos los clientes distintos,
+incluidos los que solo compraron una vez. Esto evita volver a buscar compras
+anteriores. Como u ≤ n, el costo de memoria es O(n) en el peor caso. La original
+solo guarda los recurrentes: ambas soluciones pueden usar memoria lineal en el
+peor caso, pero Set y Map retienen más información cuando hay muchos clientes
+que no repiten.
+
+Set resulta suficiente para obtener solo los recurrentes; Map permite reutilizar
+la cantidad de compras de cada cliente en otros indicadores.
+
+**Conclusión de negocio:** con 100.000 ventas, las nuevas versiones identificaron
+los clientes recurrentes en menos de 11 milisegundos en todas las mediciones.
+El historial se revisa una vez y se conserva un registro por cliente, lo que
+evita comparar cada compra con todas las demás.

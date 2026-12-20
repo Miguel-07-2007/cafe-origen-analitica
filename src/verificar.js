@@ -2,6 +2,7 @@ const { isDeepStrictEqual } = require("node:util");
 const { spawnSync } = require("node:child_process");
 const { join } = require("node:path");
 const { ventas, unaVenta, noVentas } = require("./datos");
+const { generarVentas } = require("./generador");
 const {
     totalVendido,
     totalVendidoM,
@@ -13,6 +14,9 @@ const {
     ventasDelDia,
     totalPorCiudad,
     clientesRecurrentes,
+    clientesRecurrentesSet,
+    comprasPorCliente,
+    clientesRecurrentesMap,
     unidadesPorProducto,
     rankingProductosPorUnidades,
     topProductosPorValor
@@ -76,6 +80,57 @@ for (const caso of casos) {
 verificar("Total vendido esperado", totalVendidoM(ventas), 985000);
 verificar("Unidades vendidas esperadas", unidadesVendidasM(ventas), 21);
 verificar("Clientes recurrentes del Día 1", clientesRecurrentes(ventas), ["C01", "C02", "C03"]);
+
+const casosRecurrentes = [
+    { nombre: "Día 1", lista: ventas, esperado: ["C01", "C02", "C03"] },
+    { nombre: "Lista vacía", lista: noVentas, esperado: [] },
+    { nombre: "Una venta", lista: unaVenta, esperado: [] },
+    {
+        nombre: "Clientes distintos",
+        lista: ["A", "B", "C"].map(cliente => ({ cliente })),
+        esperado: []
+    },
+    {
+        nombre: "Un cliente con tres compras",
+        lista: ["A", "A", "A"].map(cliente => ({ cliente })),
+        esperado: ["A"]
+    },
+    {
+        nombre: "Orden de repetición diferente al de primera compra",
+        lista: ["A", "B", "B", "A", "C"].map(cliente => ({ cliente })),
+        esperado: ["A", "B"]
+    },
+    { nombre: "5.000 ventas generadas", lista: generarVentas(5000) }
+];
+
+for (const caso of casosRecurrentes) {
+    const entradaOriginal = structuredClone(caso.lista);
+    const original = clientesRecurrentes(caso.lista).sort();
+    const conSet = clientesRecurrentesSet(caso.lista).sort();
+    const conMap = clientesRecurrentesMap(caso.lista).sort();
+
+    if (caso.esperado) {
+        verificar(`Recurrentes, ${caso.nombre}: clientes esperados`, original, caso.esperado);
+    }
+    verificar(`Recurrentes, ${caso.nombre}: Set / original`, conSet, original);
+    verificar(`Recurrentes, ${caso.nombre}: Map / original`, conMap, original);
+    verificar(`Recurrentes, ${caso.nombre}: sin clientes duplicados`, {
+        Set: new Set(conSet).size,
+        Map: new Set(conMap).size
+    }, { Set: conSet.length, Map: conMap.length });
+    verificar(`Recurrentes, ${caso.nombre}: conserva la entrada`, caso.lista, entradaOriginal);
+}
+
+verificar("Compras por cliente del Día 1", [...comprasPorCliente(ventas)], [
+    ["C01", 3], ["C02", 2], ["C03", 2], ["C04", 1],
+    ["C05", 1], ["C06", 1], ["C07", 1], ["C08", 1]
+]);
+verificar("Compras por cliente con lista vacía", [...comprasPorCliente(noVentas)], []);
+const ventasGeneradasRecurrentes = casosRecurrentes[casosRecurrentes.length - 1].lista;
+verificar("Compras por cliente: los conteos suman las 5.000 ventas",
+    [...comprasPorCliente(ventasGeneradasRecurrentes).values()]
+        .reduce((total, cantidad) => total + cantidad, 0), 5000);
+
 verificar("Total por ciudad: exactamente cuatro grupos sin duplicados", totalPorCiudad(ventas), {
     "Medellín": 356000,
     "Bogotá": 276000,

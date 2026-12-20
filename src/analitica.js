@@ -182,6 +182,48 @@ function clientesRecurrentes(ventas) {
     return recurrentes;
 }
 
+function clientesRecurrentesSet(ventas) {
+    const vistos = new Set();
+    const recurrentes = new Set();
+
+    for (const venta of ventas) {
+        if (vistos.has(venta.cliente)) {
+            recurrentes.add(venta.cliente);
+        } else {
+            vistos.add(venta.cliente);
+        }
+    }
+
+    return [...recurrentes];
+}
+
+function comprasPorCliente(ventas) {
+    const compras = new Map();
+
+    for (const venta of ventas) {
+        if (compras.has(venta.cliente)) {
+            compras.set(venta.cliente, compras.get(venta.cliente) + 1);
+        } else {
+            compras.set(venta.cliente, 1);
+        }
+    }
+
+    return compras;
+}
+
+function clientesRecurrentesMap(ventas) {
+    const compras = comprasPorCliente(ventas);
+    const recurrentes = [];
+
+    for (const [cliente, cantidad] of compras) {
+        if (cantidad > 1) {
+            recurrentes.push(cliente);
+        }
+    }
+
+    return recurrentes;
+}
+
 function unidadesPorProducto(ventas) {
     const unidades = ventas.reduce((diccionario, venta) => {
         diccionario[venta.producto] = (diccionario[venta.producto] ?? 0) + venta.cantidad;
@@ -240,6 +282,9 @@ module.exports = {
     totalPorCiudadInstrumentado,
     primeraVenta,
     clientesRecurrentes,
+    clientesRecurrentesSet,
+    comprasPorCliente,
+    clientesRecurrentesMap,
     unidadesPorProducto,
     rankingProductosPorUnidades,
     topProductosPorValor

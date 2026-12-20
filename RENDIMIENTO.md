@@ -2,15 +2,22 @@
 
 Este informe clasifica todas las funciones de `src/analitica.js`. `n` es el
 número de ventas, `c` las ciudades distintas, `p` los productos distintos, `r`
-los clientes recurrentes y `m` la longitud máxima de un nombre de ciudad.
+los clientes recurrentes, `u` los clientes distintos y `m` la longitud máxima de
+un nombre de ciudad.
 
 ## Tabla de funciones
 
-Los tiempos son promedios locales sobre el mismo conjunto aleatorio de 10.000
+Los tiempos de v0.2 son promedios locales sobre el mismo conjunto aleatorio de 10.000
 ventas, con la generación fuera del cronómetro, una ejecución de calentamiento
 y cinco mediciones (tres para `clientesRecurrentes`). Los valores muy pequeños
 quedan por debajo de la resolución útil del cronómetro. Los contadores del
 MiniReto 5 son conteos de visitas/comparaciones, no milisegundos.
+
+Las filas de `clientesRecurrentesSet`, `comprasPorCliente` y
+`clientesRecurrentesMap` se incorporaron en el MiniReto 9. Sus tiempos son medianas
+de cinco mediciones tras un calentamiento, con el mismo conjunto de 10.000 ventas.
+La evidencia completa y el entorno están en la sección del MiniReto 9 de
+`bitacora.md`; se reproducen con `node src/medir-recurrentes-lineales.js`.
 
 | Función | Qué hace | Tiempo | Espacio adicional | Justificación | Evidencia con 10.000 ventas |
 |---|---|---|---|---|---|
@@ -36,6 +43,9 @@ MiniReto 5 son conteos de visitas/comparaciones, no milisegundos.
 | `totalPorCiudadInstrumentado` | Agrupa ingresos y cuenta visitas. | O(nm) | O(c·m), peor caso O(nm) | Igual que la agrupación; el contador es externo. | 2,413 ms; 10.000 operaciones |
 | `primeraVenta` | Devuelve la primera venta y cuenta la operación. | O(1) | O(1) | Lee un índice. | 0,002 ms; 1 operación |
 | `clientesRecurrentes` | Devuelve clientes que aparecen más de una vez. | O(n³) peor caso; patrón medido cercano a O(n²) | O(r), peor caso O(n) | Cada par coincidente vuelve a llamar `includes`; puede haber O(n²) pares y cada búsqueda recorrer O(r). | 300,365 ms; 49.995.000 comparaciones de pares más búsquedas |
+| `clientesRecurrentesSet` | Detecta clientes con más de una compra. | O(n) en promedio | O(u), peor caso O(n) | Recorre las ventas una vez; guarda clientes vistos y recurrentes en dos Set, con búsqueda e inserción O(1) en promedio. | 0,614 ms; un recorrido de 10.000 ventas |
+| `comprasPorCliente` | Cuenta compras por cliente en un Map. | O(n) en promedio | O(u), peor caso O(n) | Actualiza un contador por venta mediante `has`, `get` y `set`, sin volver a buscar compras anteriores. | 0,254 ms; un recorrido de 10.000 ventas |
+| `clientesRecurrentesMap` | Selecciona los clientes con conteo mayor que uno. | O(n + u), equivalente a O(n), en promedio | O(u), peor caso O(n) | Construye el Map de conteos y recorre sus u entradas para obtener los recurrentes. | 0,722 ms; incluye conteo y selección |
 | `unidadesPorProducto` | Acumula unidades por producto. | O(n) | O(p), peor caso O(n) | Un ciclo/reducción y un acumulador por producto. | 0,279 ms |
 | `rankingProductosPorUnidades` | Ordena productos por unidades. | O(n + p log p) | O(p) | Agrupa ventas, crea arreglos de productos y los ordena. | 0,214 ms |
 | `topProductosPorValor` | Ordena productos por valor y devuelve hasta k. | O(n + p log p) | O(p) | Agrupa, crea arreglos, ordena y recorta el resultado. | 0,235 ms |
@@ -54,10 +64,14 @@ grupo vuelve a buscar en una lista de tamaño O(n).
 
 ## Proyección a 1.000.000 de ventas
 
-Para las funciones que procesan ventas, proyecto el promedio de 10.000 ventas
+Para las funciones de v0.2 que procesan ventas, se proyecta el promedio de 10.000 ventas
 multiplicado por 100 cuando el generador mantiene acotadas las ciudades y
 productos. Para las de acceso constante no cambia el tiempo. Estas estimaciones
 suponen el generador actual y el mismo entorno; no son garantías de producción.
+
+Para las versiones Set y Map del MiniReto 9 se utiliza la mediana medida con
+100.000 ventas, multiplicada por diez: 5,861 ms × 10 y 6,843 ms × 10. Para
+`comprasPorCliente`, medida por separado con 10.000 ventas, se usa 0,254 ms × 100.
 
 | Reporte/función | Estimación para 1.000.000 |
 |---|---:|
@@ -79,8 +93,12 @@ suponen el generador actual y el mismo entorno; no son garantías de producción
 | `unidadesPorProducto` | 27,9 ms |
 | `rankingProductosPorUnidades` | 21,4 ms |
 | `topProductosPorValor` | 23,5 ms |
-| `primerRegistro`, `ultimoRegistro`, `productoEnPosicion`, `valorVenta`, `primeraVenta` | Menos de 0,001 ms; O(1) |
+| `primerRegistro`, `ultimoRegistro`, `productoEnPosicion`, `valorVenta` | Menos de 0,001 ms; O(1) |
+| `primeraVenta` | 0,002 ms; O(1) |
 | `clientesRecurrentes` | Aproximadamente 80,4 minutos según la medición de 100.000 ventas (48,238 s × 100). La medición promedio de 10.000 ventas proyecta unos 50 minutos. |
+| `clientesRecurrentesSet` | 58,61 ms; O(n) en promedio |
+| `comprasPorCliente` | 25,4 ms; O(n) en promedio |
+| `clientesRecurrentesMap` | 68,43 ms; O(n) en promedio; incluye conteo y selección |
 
 La proyección de clientes recurrentes usa la tendencia cuadrática del generador:
 en MiniReto 6, 16.000 ventas tardaron 918,973 ms; se estimaron 35,9 s para
@@ -108,7 +126,10 @@ ordenar puede crecer hasta O(n log n).
    recorren varias veces o retienen datos intermedios de tamaño O(n).
 4. **Agrupaciones — medio-bajo.** `totalPorCiudad` y `unidadesPorProducto`
    mantienen acumuladores por clave distinta; su memoria es O(c) u O(p), y en
-   entradas no acotadas puede crecer hasta O(n).
+   entradas no acotadas puede crecer hasta O(n). Las versiones
+   `clientesRecurrentesSet`, `comprasPorCliente` y `clientesRecurrentesMap`
+   también tienen tiempo lineal en promedio y guardan O(u) información; su memoria
+   crece con los clientes distintos, incluso si no repiten.
 5. **Recorridos lineales de una pasada — bajo.** Suman o comparan en O(n) con
    nombres acotados y usan espacio constante respecto a ventas, por lo que su
    crecimiento es predecible.
@@ -121,13 +142,21 @@ cambian las clases Big O.
 
 ## Plan de optimización
 
-Optimizar primero `clientesRecurrentes`. El código vuelve a comparar pares de
-ventas y, al hallar coincidencias, busca repetidamente en `recurrentes` con
-`includes`. Se puede mantener un `Map` de conteos por cliente durante un único
-recorrido y al final devolver los que tengan más de una compra. Así se evita
-volver a comparar pares y buscar desde el inicio de una lista; el objetivo
-sería O(n) tiempo y O(c) memoria. Esta mejora queda como propuesta, no está
-implementada.
+La mejora propuesta en v0.2 para `clientesRecurrentes` se implementó en el
+MiniReto 9. El trabajo repetido era comparar parejas de ventas y buscar el mismo
+cliente en `recurrentes` mediante `includes` en cada coincidencia.
+
+Se agregaron dos alternativas: guardar los clientes vistos y recurrentes en Set,
+o mantener un Map de conteos por cliente y seleccionar los que tengan más de una
+compra. Ambas conservan información para evitar búsquedas repetidas y usan O(n)
+tiempo en promedio y O(u) memoria. Set basta para obtener los códigos; Map también
+conserva la cantidad de compras para otros indicadores.
+
+La función original se conserva para comparar. Las versiones nuevas coincidieron
+con ella para los datos del Día 1, los casos borde y 5.000 ventas generadas.
+Con 100.000 ventas, los máximos medidos fueron 7,684 ms para Set y 10,200 ms para
+Map, por debajo del límite de un segundo en las cinco mediciones de cada versión.
+La comprobación se realiza sobre la función completa; Map incluye conteo y selección.
 
 ## Fuentes de evidencia
 
@@ -136,3 +165,6 @@ implementada.
   la bitácora guarda la traza, predicción y comparación.
 - MiniReto 7: ambas versiones de `totalCiudad` devolvieron 121.886.000 con
   10.000 ventas generadas; la bitácora describe los recorridos y arreglos.
+- MiniReto 9: comparación de original, Set y Map con 1.000 y 10.000 ventas,
+  y de Set y Map con 100.000. Se registraron medianas de cinco mediciones,
+  máximos para el límite de un segundo y 123 comprobaciones correctas.

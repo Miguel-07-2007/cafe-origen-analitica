@@ -68,6 +68,31 @@ intencionalmente en la prueba de la fórmula defectuosa; el reporte v0.1 devuelv
 Cada comprobación imprime `OK` o `DIFERENTE`. Si alguna falla, el script termina
 con código `1`. La evidencia y las causas reproducidas están en `bitacora.md`.
 
+## Clientes recurrentes en tiempo lineal
+
+El motor incluye `clientesRecurrentesSet(ventas)` y
+`clientesRecurrentesMap(ventas)`, que devuelven los códigos de los clientes con
+más de una compra, sin duplicados. `comprasPorCliente(ventas)` devuelve un `Map`
+con el conteo de registros por cliente. Las versiones nuevas usan O(n) de tiempo
+en promedio y O(u) de espacio, donde u es la cantidad de clientes distintos.
+
+La función original `clientesRecurrentes` se conserva para comparar. Las
+comprobaciones incluyen los datos del Día 1, 5.000 ventas generadas y casos borde;
+los resultados se ordenan antes de compararlos porque su orden puede cambiar.
+
+Para medir las tres versiones:
+
+```sh
+node src/medir-recurrentes-lineales.js
+```
+
+El script usa el mismo conjunto de datos para cada versión, un calentamiento y
+cinco mediciones por tamaño, y muestra las medianas. Las versiones Set y Map
+procesan 1.000, 10.000 y 100.000 ventas; la original se limita a 10.000.
+También comprueba que Set y Map completen las cinco mediciones de 100.000 ventas
+en menos de un segundo. La tabla y las seis fases de resolución están registradas
+en `bitacora.md`, en la sección del MiniReto 9.
+
 ## Medir operaciones
 
 ```sh
