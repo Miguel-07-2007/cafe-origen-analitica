@@ -224,6 +224,77 @@ function clientesRecurrentesMap(ventas) {
     return recurrentes;
 }
 
+function comboRegaloFuerzaBruta(catalogo, valor) {
+    for (let i = 0; i < catalogo.length; i += 1) {
+        for (let j = i + 1; j < catalogo.length; j += 1) {
+            if (catalogo[i].producto !== catalogo[j].producto
+                && catalogo[i].precio + catalogo[j].precio === valor) {
+                return [catalogo[i], catalogo[j]];
+            }
+        }
+    }
+
+    return null;
+}
+
+function comboRegalo(catalogo, valor) {
+    const preciosVistos = new Map();
+
+    for (const producto of catalogo) {
+        const complemento = valor - producto.precio;
+        if (preciosVistos.has(complemento)) {
+            const anterior = preciosVistos.get(complemento);
+            if (anterior.producto !== producto.producto) {
+                return [anterior, producto];
+            }
+        }
+        preciosVistos.set(producto.precio, producto);
+    }
+
+    return null;
+}
+
+function productoEstrellaPorCiudad(ventas) {
+    const frecuenciasPorCiudad = new Map();
+
+    for (const venta of ventas) {
+        const ciudad = normalizarCiudad(venta.ciudad);
+        if (!frecuenciasPorCiudad.has(ciudad)) {
+            frecuenciasPorCiudad.set(ciudad, new Map());
+        }
+        const frecuencias = frecuenciasPorCiudad.get(ciudad);
+        frecuencias.set(venta.producto, (frecuencias.get(venta.producto) ?? 0) + 1);
+    }
+
+    const estrellas = new Map();
+    for (const [ciudad, frecuencias] of frecuenciasPorCiudad) {
+        let estrella = null;
+        let frecuenciaMayor = 0;
+        // El orden de inserción conserva el primer producto en los empates finales.
+        for (const [producto, frecuencia] of frecuencias) {
+            if (frecuencia > frecuenciaMayor) {
+                estrella = producto;
+                frecuenciaMayor = frecuencia;
+            }
+        }
+        estrellas.set(ciudad, estrella);
+    }
+
+    return Object.fromEntries(estrellas);
+}
+
+function primerClienteUnico(ventas) {
+    const compras = comprasPorCliente(ventas);
+
+    for (const venta of ventas) {
+        if (compras.get(venta.cliente) === 1) {
+            return venta.cliente;
+        }
+    }
+
+    return null;
+}
+
 function unidadesPorProducto(ventas) {
     const unidades = ventas.reduce((diccionario, venta) => {
         diccionario[venta.producto] = (diccionario[venta.producto] ?? 0) + venta.cantidad;
@@ -285,6 +356,10 @@ module.exports = {
     clientesRecurrentesSet,
     comprasPorCliente,
     clientesRecurrentesMap,
+    comboRegaloFuerzaBruta,
+    comboRegalo,
+    productoEstrellaPorCiudad,
+    primerClienteUnico,
     unidadesPorProducto,
     rankingProductosPorUnidades,
     topProductosPorValor

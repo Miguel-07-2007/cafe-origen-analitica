@@ -615,3 +615,138 @@ la cantidad de compras de cada cliente en otros indicadores.
 los clientes recurrentes en menos de 11 milisegundos en todas las mediciones.
 El historial se revisa una vez y se conserva un registro por cliente, lo que
 evita comparar cada compra con todas las demás.
+
+## MiniReto 10 — Combos de regalo y frecuencias — 22 de diciembre de 2026
+
+### Catálogo y reglas
+
+Se agregó `src/catalogo.js` con los ocho productos de la campaña. Cada objeto
+contiene `producto` y `precio`, expresado como un entero en pesos colombianos.
+El catálogo representa un precio por producto.
+
+Las funciones de combos devuelven un arreglo con dos objetos del catálogo cuyos
+nombres sean distintos, o `null` si no existe una combinación. Se conserva el
+catálogo recibido, incluidos su contenido y su orden. Si hay varias soluciones,
+cada versión devuelve la primera pareja válida que encuentra durante su búsqueda.
+
+### Fuerza bruta y búsqueda del complemento
+
+Se implementó primero `comboRegaloFuerzaBruta(catalogo, valor)`, que prueba los
+pares con índices `i` y `j`, comenzando `j` en `i + 1`. En el peor caso realiza
+`n(n - 1) / 2` pruebas de parejas: O(n²) de tiempo y O(1) de espacio adicional.
+
+La versión final `comboRegalo(catalogo, valor)` usa un `Map` de precio a producto
+ya visitado. Para cada producto calcula `valor - precio` y consulta si ese
+complemento ya apareció. Si existe y corresponde a otro producto, devuelve la
+pareja. Si no, guarda el producto actual y continúa.
+
+La consulta ocurre antes de guardar el producto actual, lo que evita usar una
+misma entrada dos veces. Se realiza un único recorrido del catálogo, con búsqueda
+e inserción O(1) en promedio por producto. El tiempo esperado es O(n) y la memoria
+adicional es O(n).
+
+### Traza de `comboRegalo(catalogo, 87000)`
+
+| Paso | Producto actual | Precio | Complemento | Precios en el Map antes de consultar | Acción |
+| ---: | --- | ---: | ---: | --- | --- |
+| 1 | Origen Nariño 250 g | 26.000 | 61.000 | Ninguno | Se guarda `26000 → Nariño` |
+| 2 | Origen Huila 500 g | 42.000 | 45.000 | 26.000 | Se guarda `42000 → Huila` |
+| 3 | Origen Sierra 500 g | 45.000 | 42.000 | 26.000; 42.000 | Se encuentra Huila y se devuelve la pareja |
+
+El Map guarda los objetos completos. La búsqueda termina en el tercer producto:
+**Origen Huila 500 g + Origen Sierra 500 g = 42.000 + 45.000 = 87.000**.
+
+También se comprobaron estos valores en ambas versiones:
+
+| Valor de la tarjeta | Resultado |
+| ---: | --- |
+| 87.000 | Origen Huila 500 g y Origen Sierra 500 g |
+| 61.000 | Origen Nariño 250 g y Taza de cerámica |
+| 90.000 | `null`; no hay dos productos distintos que sumen ese valor |
+
+El caso de 90.000 también comprueba que la única entrada de Sierra, cuyo precio
+es 45.000, no se reutilice para completar el valor.
+
+### Producto estrella por ciudad
+
+Se implementó `productoEstrellaPorCiudad(ventas)` con un Map de ciudades, cada
+una asociada a otro Map de producto y frecuencia. Los nombres de ciudad pasan por
+`normalizarCiudad`, por lo que `medellín`, `Medellín` y sus variantes con espacios
+externos quedan agrupados bajo `Medellín`.
+
+Cada registro aumenta la frecuencia en uno, incluidas las ventas con cantidad
+cero. Después del conteo, se recorren las frecuencias de cada ciudad para elegir
+la mayor y se devuelve un objeto `{ ciudad: producto }`.
+
+**Desempate:** gana el producto que aparece primero en las ventas de esa ciudad.
+El Map conserva ese orden de inserción, y el producto elegido solo se reemplaza
+cuando aparece una frecuencia estrictamente mayor. La selección usa los conteos
+finales: con `A, B, B, A`, ambos terminan con dos apariciones y gana `A`.
+
+Resultados con los datos del Día 1:
+
+| Ciudad | Producto estrella | Apariciones |
+| --- | --- | ---: |
+| Medellín | Origen Huila 500 g | 2 |
+| Bogotá | Origen Nariño 250 g | 3 |
+| Cali | Prensa francesa | 1 |
+| Pereira | Origen Huila 500 g | 1 |
+
+En Cali, los tres productos tienen una aparición cada uno; Prensa francesa gana
+por aparecer primero. Con una lista vacía, la función devuelve `{}`.
+
+### Primer cliente único
+
+Se implementó `primerClienteUnico(ventas)` con dos recorridos. El primero reutiliza
+`comprasPorCliente` para contar los registros de cada cliente en un Map. El segundo
+recorre las ventas en su orden original y devuelve el primer código cuyo conteo
+total sea uno. Si no hay ninguno, devuelve `null`.
+
+Con los datos del Día 1, `C01`, `C02` y `C03` tienen varias compras; el primer
+cliente que aparece una sola vez es **`C04`**. El orden corresponde al arreglo
+recibido y se conserva sin ordenar las fechas.
+
+### Complejidad
+
+En la tabla, n es la cantidad de elementos de entrada de cada función; q es el
+número de parejas distintas ciudad–producto y u la cantidad de clientes distintos.
+Las operaciones de Map se consideran O(1) en promedio, con identificadores y
+nombres de longitud acotada.
+
+| Función | Tiempo | Espacio adicional | Justificación |
+| --- | --- | --- | --- |
+| `comboRegaloFuerzaBruta` | O(n²) en el peor caso | O(1) | Prueba hasta `n(n - 1) / 2` parejas |
+| `comboRegalo` | O(n) en promedio | O(n) | Un recorrido y hasta un producto almacenado por precio distinto |
+| `productoEstrellaPorCiudad` | O(n + q), equivalente a O(n), en promedio | O(q + c), peor caso O(n) | Cuenta n ventas y selecciona entre q frecuencias; q ≤ n y c es la cantidad de ciudades |
+| `primerClienteUnico` | O(n) en promedio | O(u), peor caso O(n) | Un recorrido de conteo y hasta otro de búsqueda, con hasta n clientes distintos |
+
+Los ciclos de selección de `productoEstrellaPorCiudad` recorren cada pareja
+ciudad–producto una sola vez entre todas las ciudades; no vuelven a recorrer las
+ventas por cada ciudad. Así, las tres funciones finales mantienen tiempo lineal.
+
+Si la longitud de los nombres de ciudad varía, normalizarlos cuesta O(m) por
+venta: la cota general de `productoEstrellaPorCiudad` es O(nm + q) de tiempo y
+O(q + cm) de espacio. Con nombres acotados se simplifican a O(n) de tiempo y
+O(n) de espacio en el peor caso, como en los análisis anteriores del motor.
+
+### Verificación
+
+Se ejecutó:
+
+```sh
+node src/verificar.js
+```
+
+**Resultado: 177 comprobaciones correctas, código de salida `0`.**
+
+Se agregaron 54 comprobaciones a las 123 existentes. Cubren los valores 87.000,
+61.000 y 90.000, catálogos vacíos, un solo producto, productos distintos con igual
+precio, registros repetidos del mismo producto y varias combinaciones válidas.
+Cuando hay varias soluciones, se comprueban la suma, la pertenencia al catálogo y
+la diferencia entre productos, porque las dos versiones pueden encontrar parejas
+distintas.
+
+También se verificaron los productos estrella del Día 1, la normalización de
+ciudades, los empates finales, el conteo por apariciones y los casos de cliente
+único con lista vacía, todos repetidos o todos distintos. Las pruebas confirmaron
+que las nuevas funciones conservan los datos y su orden.

@@ -93,6 +93,31 @@ También comprueba que Set y Map completen las cinco mediciones de 100.000 venta
 en menos de un segundo. La tabla y las seis fases de resolución están registradas
 en `bitacora.md`, en la sección del MiniReto 9.
 
+## Combos de regalo y frecuencias
+
+El catálogo de la campaña está en `src/catalogo.js`, exportado como `catalogo`,
+con los ocho productos y sus precios enteros en pesos colombianos.
+
+El motor incorpora:
+
+- `comboRegalo(catalogo, valor)`: busca con un Map dos productos distintos cuyos
+  precios sumen el valor solicitado. Devuelve los dos objetos o `null`. La versión
+  `comboRegaloFuerzaBruta` se conserva como referencia de O(n²).
+- `productoEstrellaPorCiudad(ventas)`: devuelve un objeto de ciudad normalizada a
+  producto más frecuente. Cada registro cuenta una aparición. En los empates gana
+  el producto que apareció primero en las ventas de esa ciudad. Con `[]` devuelve `{}`.
+- `primerClienteUnico(ventas)`: devuelve el primer código con una sola compra en
+  todo el historial, respetando el orden del arreglo. Si no existe, devuelve `null`.
+
+El combo de 87.000 reúne Huila 500 g y Sierra 500 g; el de 61.000, Nariño 250 g
+y Taza de cerámica. Con los datos del Día 1, el primer cliente único es `C04`.
+Las tres funciones finales tienen tiempo O(n) en promedio, con nombres acotados,
+y espacio O(n) en el peor caso. La traza para 87.000, la regla de desempate y las
+justificaciones están en la sección del MiniReto 10 de `bitacora.md`.
+
+Las comprobaciones se ejecutan con `node src/verificar.js` e incluyen ausencia de
+solución, arreglos vacíos, empates y conservación de las entradas.
+
 ## Medir operaciones
 
 ```sh

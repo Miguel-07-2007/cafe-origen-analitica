@@ -2,6 +2,7 @@ const { isDeepStrictEqual } = require("node:util");
 const { spawnSync } = require("node:child_process");
 const { join } = require("node:path");
 const { ventas, unaVenta, noVentas } = require("./datos");
+const { catalogo } = require("./catalogo");
 const { generarVentas } = require("./generador");
 const {
     totalVendido,
@@ -17,6 +18,10 @@ const {
     clientesRecurrentesSet,
     comprasPorCliente,
     clientesRecurrentesMap,
+    comboRegaloFuerzaBruta,
+    comboRegalo,
+    productoEstrellaPorCiudad,
+    primerClienteUnico,
     unidadesPorProducto,
     rankingProductosPorUnidades,
     topProductosPorValor
@@ -130,6 +135,101 @@ const ventasGeneradasRecurrentes = casosRecurrentes[casosRecurrentes.length - 1]
 verificar("Compras por cliente: los conteos suman las 5.000 ventas",
     [...comprasPorCliente(ventasGeneradasRecurrentes).values()]
         .reduce((total, cantidad) => total + cantidad, 0), 5000);
+
+const casosCombo = [
+    { nombre: "Tarjeta de 87.000", lista: catalogo, valor: 87000, esperado: [catalogo[1], catalogo[2]] },
+    { nombre: "Tarjeta de 61.000", lista: catalogo, valor: 61000, esperado: [catalogo[0], catalogo[4]] },
+    { nombre: "Sin combinación para 90.000", lista: catalogo, valor: 90000, esperado: null },
+    { nombre: "Catálogo vacío", lista: [], valor: 87000, esperado: null },
+    { nombre: "Un producto no se usa dos veces", lista: [catalogo[1]], valor: 84000, esperado: null },
+    {
+        nombre: "Productos distintos con el mismo precio",
+        lista: [{ producto: "A", precio: 30000 }, { producto: "B", precio: 30000 }],
+        valor: 60000
+    },
+    {
+        nombre: "Dos registros del mismo producto no forman un combo",
+        lista: [{ producto: "A", precio: 30000 }, { producto: "A", precio: 30000 }],
+        valor: 60000,
+        esperado: null
+    },
+    {
+        nombre: "Varias combinaciones válidas",
+        lista: [10, 20, 30, 40].map((precio, indice) => ({ producto: `P${indice}`, precio })),
+        valor: 50
+    }
+];
+
+for (const caso of casosCombo) {
+    const entradaOriginal = structuredClone(caso.lista);
+    for (const [nombre, funcion] of [
+        ["Fuerza bruta", comboRegaloFuerzaBruta], ["Map", comboRegalo]
+    ]) {
+        const resultado = funcion(caso.lista, caso.valor);
+        if (Object.hasOwn(caso, "esperado")) {
+            verificar(`Combo, ${caso.nombre}, ${nombre}: resultado esperado`, resultado, caso.esperado);
+        } else {
+            verificar(`Combo, ${caso.nombre}, ${nombre}: combinación válida`,
+                resultado !== null && resultado.length === 2
+                    && resultado[0] !== resultado[1]
+                    && resultado[0].producto !== resultado[1].producto
+                    && caso.lista.includes(resultado[0]) && caso.lista.includes(resultado[1])
+                    && resultado[0].precio + resultado[1].precio === caso.valor, true);
+        }
+        verificar(`Combo, ${caso.nombre}, ${nombre}: conserva el catálogo`, caso.lista, entradaOriginal);
+    }
+}
+
+const casosEstrella = [
+    {
+        nombre: "Día 1",
+        lista: ventas,
+        esperado: {
+            "Medellín": "Origen Huila 500 g",
+            "Bogotá": "Origen Nariño 250 g",
+            "Cali": "Prensa francesa",
+            "Pereira": "Origen Huila 500 g"
+        }
+    },
+    { nombre: "Lista vacía", lista: noVentas, esperado: {} },
+    { nombre: "Una venta", lista: unaVenta, esperado: { "Medellín": "Origen Huila 500 g" } },
+    {
+        nombre: "Empate final: gana la primera aparición",
+        lista: ["A", "B", "B", "A"].map(producto => ({ ciudad: "Cali", producto })),
+        esperado: { "Cali": "A" }
+    },
+    {
+        nombre: "Cuenta apariciones y normaliza la ciudad",
+        lista: [
+            { ciudad: "  medellín ", producto: "A", cantidad: 100 },
+            { ciudad: "MEDELLÍN", producto: "B", cantidad: 0 },
+            { ciudad: "Medellín", producto: "B", cantidad: 1 }
+        ],
+        esperado: { "Medellín": "B" }
+    }
+];
+
+for (const caso of casosEstrella) {
+    const entradaOriginal = structuredClone(caso.lista);
+    verificar(`Producto estrella, ${caso.nombre}`, productoEstrellaPorCiudad(caso.lista), caso.esperado);
+    verificar(`Producto estrella, ${caso.nombre}: conserva la entrada`, caso.lista, entradaOriginal);
+}
+
+const casosClienteUnico = [
+    { nombre: "Día 1", lista: ventas, esperado: "C04" },
+    { nombre: "Lista vacía", lista: noVentas, esperado: null },
+    { nombre: "Una venta", lista: unaVenta, esperado: "C01" },
+    { nombre: "Todos repiten", clientes: ["A", "B", "A", "B"], esperado: null },
+    { nombre: "El primero repite después", clientes: ["A", "B", "C", "A"], esperado: "B" },
+    { nombre: "Todos son únicos: respeta el orden de las ventas", clientes: ["C", "A", "B"], esperado: "C" }
+];
+
+for (const caso of casosClienteUnico) {
+    const lista = caso.lista ?? caso.clientes.map(cliente => ({ cliente }));
+    const entradaOriginal = structuredClone(lista);
+    verificar(`Primer cliente único, ${caso.nombre}`, primerClienteUnico(lista), caso.esperado);
+    verificar(`Primer cliente único, ${caso.nombre}: conserva la entrada`, lista, entradaOriginal);
+}
 
 verificar("Total por ciudad: exactamente cuatro grupos sin duplicados", totalPorCiudad(ventas), {
     "Medellín": 356000,
