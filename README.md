@@ -118,6 +118,36 @@ justificaciones están en la sección del MiniReto 10 de `bitacora.md`.
 Las comprobaciones se ejecutan con `node src/verificar.js` e incluyen ausencia de
 solución, arreglos vacíos, empates y conservación de las entradas.
 
+## Mejor semana y presupuesto más cercano
+
+`src/datos.js` exporta `ventasDiarias`, con los 30 totales de septiembre en miles
+de pesos. El motor incluye `mejorSemanaBruta(dias, k)` y `mejorSemana(dias, k)`.
+Ambas devuelven `{ total, diaInicio }`, con días contados desde 1 y el total en la
+misma unidad de entrada. Devuelven `null` si k no es un entero positivo o supera
+los días disponibles. En empates gana el inicio más temprano.
+
+Con `mejorSemana(ventasDiarias, 7)`, el resultado es `{ total: 3670, diaInicio: 24 }`:
+del 24 al 30 de septiembre, con **$3.670.000 COP**. La versión bruta cuesta O(nk);
+la ventana deslizante usa O(n) tiempo y O(1) espacio. Con k = 7 fijo, ambas son
+lineales, y la ventana reutiliza la suma anterior.
+
+`parMasCercano(catalogo, presupuesto)` recibe objetos `{ producto, precio }`.
+Ordena una copia por precio con un comparador numérico y usa dos punteros para
+devolver los dos productos distintos cuya suma sea la mayor posible sin superar
+el presupuesto, o `null`. Cuesta O(n log n) tiempo y O(n) espacio adicional.
+Con los presupuestos de 100.000, 140.000 y 40.000, los totales obtenidos son
+97.000, 140.000 y ninguna solución, respectivamente.
+
+Para comparar la ventana y la versión bruta con septiembre y días generados:
+
+```sh
+node src/medir-semanas.js
+```
+
+El script usa los mismos días para ambas versiones y comprueba que coincidan.
+Las trazas de las tres primeras ventanas, los movimientos de punteros y la tabla
+de tiempos están en la sección del MiniReto 11 de `bitacora.md`.
+
 ## Medir operaciones
 
 ```sh

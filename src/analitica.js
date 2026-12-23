@@ -295,6 +295,83 @@ function primerClienteUnico(ventas) {
     return null;
 }
 
+function mejorSemanaBruta(dias, k) {
+    if (!Number.isInteger(k) || k <= 0 || k > dias.length) {
+        return null;
+    }
+
+    let totalMaximo = -Infinity;
+    let diaInicio = 1;
+    for (let inicio = 0; inicio <= dias.length - k; inicio += 1) {
+        let total = 0;
+        for (let indice = inicio; indice < inicio + k; indice += 1) {
+            total += dias[indice];
+        }
+        if (total > totalMaximo) {
+            totalMaximo = total;
+            diaInicio = inicio + 1;
+        }
+    }
+
+    return { total: totalMaximo, diaInicio };
+}
+
+function mejorSemana(dias, k) {
+    if (!Number.isInteger(k) || k <= 0 || k > dias.length) {
+        return null;
+    }
+
+    let total = 0;
+    for (let indice = 0; indice < k; indice += 1) {
+        total += dias[indice];
+    }
+    let totalMaximo = total;
+    let diaInicio = 1;
+
+    for (let indice = k; indice < dias.length; indice += 1) {
+        total += dias[indice] - dias[indice - k];
+        if (total > totalMaximo) {
+            totalMaximo = total;
+            diaInicio = indice - k + 2;
+        }
+    }
+
+    return { total: totalMaximo, diaInicio };
+}
+
+function parMasCercano(precios, presupuesto) {
+    const ordenados = [...precios].sort((a, b) => a.precio - b.precio);
+    let izquierda = 0;
+    let derecha = ordenados.length - 1;
+    let mejorPar = null;
+    let mejorSuma = -Infinity;
+
+    while (izquierda < derecha) {
+        const menor = ordenados[izquierda];
+        const mayor = ordenados[derecha];
+        if (menor.producto === mayor.producto) {
+            izquierda += 1;
+            continue;
+        }
+
+        const suma = menor.precio + mayor.precio;
+        if (suma > presupuesto) {
+            derecha -= 1;
+        } else {
+            if (suma > mejorSuma) {
+                mejorSuma = suma;
+                mejorPar = [menor, mayor];
+            }
+            if (suma === presupuesto) {
+                return mejorPar;
+            }
+            izquierda += 1;
+        }
+    }
+
+    return mejorPar;
+}
+
 function unidadesPorProducto(ventas) {
     const unidades = ventas.reduce((diccionario, venta) => {
         diccionario[venta.producto] = (diccionario[venta.producto] ?? 0) + venta.cantidad;
@@ -360,6 +437,9 @@ module.exports = {
     comboRegalo,
     productoEstrellaPorCiudad,
     primerClienteUnico,
+    mejorSemanaBruta,
+    mejorSemana,
+    parMasCercano,
     unidadesPorProducto,
     rankingProductosPorUnidades,
     topProductosPorValor

@@ -24,4 +24,12 @@ function generarVentas(n) {
     return ventas;
 }
 
-module.exports = { generarVentas };
+function generarVentasDiarias(n) {
+    const dias = [];
+    for (let indice = 0; indice < n; indice += 1) {
+        dias.push(Math.floor(Math.random() * 1001));
+    }
+    return dias;
+}
+
+module.exports = { generarVentas, generarVentasDiarias };

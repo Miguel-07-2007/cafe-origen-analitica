@@ -1,9 +1,9 @@
 const { isDeepStrictEqual } = require("node:util");
 const { spawnSync } = require("node:child_process");
 const { join } = require("node:path");
-const { ventas, unaVenta, noVentas } = require("./datos");
+const { ventas, unaVenta, noVentas, ventasDiarias } = require("./datos");
 const { catalogo } = require("./catalogo");
-const { generarVentas } = require("./generador");
+const { generarVentas, generarVentasDiarias } = require("./generador");
 const {
     totalVendido,
     totalVendidoM,
@@ -22,6 +22,9 @@ const {
     comboRegalo,
     productoEstrellaPorCiudad,
     primerClienteUnico,
+    mejorSemanaBruta,
+    mejorSemana,
+    parMasCercano,
     unidadesPorProducto,
     rankingProductosPorUnidades,
     topProductosPorValor
@@ -229,6 +232,82 @@ for (const caso of casosClienteUnico) {
     const entradaOriginal = structuredClone(lista);
     verificar(`Primer cliente único, ${caso.nombre}`, primerClienteUnico(lista), caso.esperado);
     verificar(`Primer cliente único, ${caso.nombre}: conserva la entrada`, lista, entradaOriginal);
+}
+
+const casosSemana = [
+    { nombre: "Septiembre", dias: ventasDiarias, k: 7, esperado: { total: 3670, diaInicio: 24 } },
+    { nombre: "Primera ventana", dias: [9, 8, 1, 1], k: 2, esperado: { total: 17, diaInicio: 1 } },
+    { nombre: "Última ventana", dias: [1, 2, 8, 9], k: 2, esperado: { total: 17, diaInicio: 3 } },
+    { nombre: "Empate: inicio más temprano", dias: [2, 2, 2, 2], k: 2, esperado: { total: 4, diaInicio: 1 } },
+    { nombre: "Totales negativos", dias: [-8, -3, -5, -1], k: 2, esperado: { total: -6, diaInicio: 3 } },
+    { nombre: "Un día por ventana", dias: [2, 7, 7, 3], k: 1, esperado: { total: 7, diaInicio: 2 } },
+    { nombre: "Todo el historial", dias: [1, 2, 3], k: 3, esperado: { total: 6, diaInicio: 1 } },
+    { nombre: "Lista vacía", dias: [], k: 7, esperado: null },
+    { nombre: "k mayor que los días", dias: [1, 2], k: 3, esperado: null },
+    { nombre: "k cero", dias: [1, 2], k: 0, esperado: null },
+    { nombre: "k negativo", dias: [1, 2], k: -1, esperado: null },
+    { nombre: "k no entero", dias: [1, 2], k: 1.5, esperado: null }
+];
+
+for (const caso of casosSemana) {
+    const entradaOriginal = [...caso.dias];
+    verificar(`Mejor semana, ${caso.nombre}: bruta`, mejorSemanaBruta(caso.dias, caso.k), caso.esperado);
+    verificar(`Mejor semana, ${caso.nombre}: ventana`, mejorSemana(caso.dias, caso.k), caso.esperado);
+    verificar(`Mejor semana, ${caso.nombre}: conserva los días`, caso.dias, entradaOriginal);
+}
+
+const diasGenerados = generarVentasDiarias(100000);
+const diasGeneradosOriginales = [...diasGenerados];
+verificar("Mejor semana, 100.000 días generados: ventana / bruta",
+    mejorSemana(diasGenerados, 7), mejorSemanaBruta(diasGenerados, 7));
+verificar("Mejor semana, 100.000 días generados: conserva los días", diasGenerados, diasGeneradosOriginales);
+
+const casosPresupuesto = [
+    { nombre: "100.000", lista: catalogo, presupuesto: 100000, esperado: [catalogo[3], catalogo[5]] },
+    { nombre: "140.000 exactos", lista: catalogo, presupuesto: 140000, esperado: [catalogo[2], catalogo[6]] },
+    { nombre: "40.000 insuficientes", lista: catalogo, presupuesto: 40000, esperado: null },
+    { nombre: "Catálogo vacío", lista: [], presupuesto: 100000, esperado: null },
+    { nombre: "Un producto no se reutiliza", lista: [catalogo[3]], presupuesto: 36000, esperado: null },
+    {
+        nombre: "Productos distintos con el mismo precio",
+        lista: [{ producto: "A", precio: 20000 }, { producto: "B", precio: 20000 }],
+        presupuesto: 40000,
+        sumaEsperada: 40000
+    },
+    {
+        nombre: "Registros del mismo producto",
+        lista: [{ producto: "A", precio: 20000 }, { producto: "A", precio: 20000 }],
+        presupuesto: 40000,
+        esperado: null
+    },
+    {
+        nombre: "Orden numérico y solución exacta",
+        lista: [2, 10, 3, 8].map((precio, indice) => ({ producto: `P${indice}`, precio })),
+        presupuesto: 11,
+        sumaEsperada: 11
+    },
+    {
+        nombre: "Empate entre parejas óptimas",
+        lista: [1, 2, 3, 4].map((precio, indice) => ({ producto: `P${indice}`, precio })),
+        presupuesto: 5,
+        sumaEsperada: 5
+    }
+];
+
+for (const caso of casosPresupuesto) {
+    const entradaOriginal = structuredClone(caso.lista);
+    const resultado = parMasCercano(caso.lista, caso.presupuesto);
+    if (Object.hasOwn(caso, "esperado")) {
+        verificar(`Par más cercano, ${caso.nombre}`, resultado, caso.esperado);
+    } else {
+        verificar(`Par más cercano, ${caso.nombre}: pareja óptima válida`,
+            resultado !== null && resultado.length === 2
+                && resultado[0].producto !== resultado[1].producto
+                && caso.lista.includes(resultado[0]) && caso.lista.includes(resultado[1])
+                && resultado[0].precio + resultado[1].precio === caso.sumaEsperada
+                && caso.sumaEsperada <= caso.presupuesto, true);
+    }
+    verificar(`Par más cercano, ${caso.nombre}: conserva el catálogo`, caso.lista, entradaOriginal);
 }
 
 verificar("Total por ciudad: exactamente cuatro grupos sin duplicados", totalPorCiudad(ventas), {

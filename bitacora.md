@@ -750,3 +750,163 @@ También se verificaron los productos estrella del Día 1, la normalización de
 ciudades, los empates finales, el conteo por apariciones y los casos de cliente
 único con lista vacía, todos repetidos o todos distintos. Las pruebas confirmaron
 que las nuevas funciones conservan los datos y su orden.
+
+## MiniReto 11 — Mejor semana y presupuestos — 22 de diciembre de 2026
+
+### Datos y decisiones
+
+Se agregaron los 30 totales de septiembre a `src/datos.js` como `ventasDiarias`.
+Los valores están expresados en miles de pesos colombianos. Las funciones
+`mejorSemanaBruta(dias, k)` y `mejorSemana(dias, k)` devuelven
+`{ total, diaInicio }`, con el total en la misma unidad y el día inicial contado
+desde 1. La posición 0 del arreglo corresponde al día 1.
+
+Se definieron estas reglas:
+
+- Si hay varias ventanas con el mismo total máximo, gana la que empieza primero.
+- Si k no es un entero positivo, supera la cantidad de días o el arreglo está
+  vacío, ambas versiones devuelven `null`.
+- Los arreglos de días y de productos conservan su contenido y su orden.
+- `parMasCercano(precios, presupuesto)` recibe objetos del catálogo con los campos
+  `producto` y `precio`, expresado en pesos. Devuelve los dos objetos de productos
+  distintos que forman la mejor suma admisible, o `null` si no existe pareja.
+- En empates de suma entre parejas, se conserva la primera encontrada durante el
+  recorrido sobre la copia ordenada. El catálogo mantiene un precio por producto.
+
+### Fuerza bruta y ventana deslizante
+
+`mejorSemanaBruta` recorre los `n - k + 1` bloques válidos y calcula cada suma
+desde cero. Su trabajo es `(n - k + 1)k` sumas, O(nk) como cota general.
+
+`mejorSemana` suma una sola vez los primeros k días. Al avanzar, agrega el día
+que entra y resta el que sale. Cada desplazamiento requiere una suma y una resta,
+independientemente de k. El mejor total se inicializa con la primera ventana,
+lo que también permite trabajar con valores negativos.
+
+### Tres primeras posiciones de la ventana
+
+Cada bloque entre corchetes contiene siete días; los valores están en miles de pesos.
+
+```text
+Día de inicio 1:
+[320 | 410 | 280 | 390 | 510 | 620 | 700]  300   290   → total 3.230
+
+Día de inicio 2:
+ 320  [410 | 280 | 390 | 510 | 620 | 700 | 300]  290   → total 3.210
+
+Día de inicio 3:
+ 320   410  [280 | 390 | 510 | 620 | 700 | 300 | 290]  → total 3.090
+```
+
+La segunda suma se obtiene como `3230 - 320 + 300 = 3210`; la tercera,
+como `3210 - 410 + 290 = 3090`.
+
+Ambas funciones devolvieron **`{ total: 3670, diaInicio: 24 }`** para septiembre.
+La mejor semana va del **24 al 30 de septiembre**, con los valores
+`440 + 500 + 590 + 650 + 720 + 400 + 370 = 3670`: **$3.670.000 COP**.
+
+### Comparación de tiempos
+
+Se agregó `generarVentasDiarias(n)` en `src/generador.js`. Produce enteros
+aleatorios de 0 a 1.000, en miles de pesos, y permitió comprobar ambas funciones
+con 100.000 días del mismo conjunto. También se agregó `src/medir-semanas.js`
+para repetir la comparación:
+
+```sh
+node src/medir-semanas.js
+```
+
+La medición se realizó con Node.js v26.13.1, Windows x64 y AMD Ryzen 9 270 con
+Radeon 780M Graphics. Cada función recibió diez ejecuciones de calentamiento y
+cinco lotes medidos con `console.time`, `console.timeEnd` y `process.hrtime.bigint`.
+Cada lote realizó 1.000 llamadas para septiembre y 10 para los conjuntos generados.
+Los tiempos de la tabla son las medianas de esos cinco promedios por llamada.
+La generación, la comparación de resultados y la impresión quedaron fuera del
+intervalo registrado con `hrtime`. Se usó k = 7 en todos los casos.
+
+| Conjunto | Días | Bruta (ms por llamada) | Ventana (ms por llamada) |
+| --- | ---: | ---: | ---: |
+| Septiembre | 30 | 0,000265 | 0,000146 |
+| Generado al azar | 10.000 | 0,035170 | 0,010530 |
+| Generado al azar | 100.000 | 0,332500 | 0,098460 |
+
+El script comprobó la igualdad de los resultados en los tres conjuntos. En la
+muestra de 100.000 días, ambas versiones devolvieron total `6275` e inicio `4074`.
+Los datos aleatorios se generan de nuevo en cada ejecución, por lo que sus
+resultados y tiempos pueden variar.
+
+Con k = 7 y 100.000 días, la bruta realiza `99.994 × 7 = 699.958` sumas; la
+ventana hace 7 sumas iniciales y 99.993 actualizaciones de suma y resta. En esta
+medición, la ventana tardó aproximadamente 3,4 veces menos. Con k fijo ambas
+versiones son O(n); la ventana evita repetir las sumas de los días compartidos.
+
+### Dos punteros para acercarse al presupuesto
+
+Se implementó `parMasCercano` sobre una copia del catálogo, ordenada mediante
+`sort((a, b) => a.precio - b.precio)`. Los punteros comienzan en los extremos y
+se mantienen en posiciones distintas.
+
+- Si la suma supera el presupuesto, se mueve el puntero derecho hacia un precio
+  menor. El precio derecho actual ya excede el límite incluso al combinarlo con
+  el menor precio disponible, por lo que puede descartarse.
+- Si la suma cabe, se guarda cuando mejora la mejor suma y se mueve el puntero
+  izquierdo hacia un precio mayor. Combinar ese mismo precio izquierdo con otro
+  precio más pequeño no mejoraría la suma que acaba de comprobarse.
+- Una suma exacta termina la búsqueda, porque alcanza el máximo permitido.
+
+### Traza de los punteros para $100.000
+
+El orden de la copia, con posiciones contadas desde 0, es:
+
+| Posición | Producto | Precio (COP) |
+| ---: | --- | ---: |
+| 0 | Filtros de papel x100 | 18.000 |
+| 1 | Origen Nariño 250 g | 26.000 |
+| 2 | Taza de cerámica | 35.000 |
+| 3 | Origen Huila 500 g | 42.000 |
+| 4 | Origen Sierra 500 g | 45.000 |
+| 5 | Origen Huila 1 kg | 79.000 |
+| 6 | Prensa francesa | 95.000 |
+| 7 | Molino manual | 120.000 |
+
+| Paso | Izquierda | Derecha | Suma (COP) | Mejor suma | Movimiento y motivo |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 0 | 7 | 138.000 | — | Derecha a 6: supera 100.000 |
+| 2 | 0 | 6 | 113.000 | — | Derecha a 5: supera 100.000 |
+| 3 | 0 | 5 | 97.000 | 97.000 | Se guarda Filtros + Huila 1 kg; izquierda a 1 para aumentar la suma |
+| 4 | 1 | 5 | 105.000 | 97.000 | Derecha a 4: supera 100.000 |
+| 5 | 1 | 4 | 71.000 | 97.000 | Izquierda a 2: cabe; se busca una suma mayor |
+| 6 | 2 | 4 | 80.000 | 97.000 | Izquierda a 3: cabe; se busca una suma mayor |
+| 7 | 3 | 4 | 87.000 | 97.000 | Izquierda a 4: los punteros se encuentran y termina la búsqueda |
+
+La mejor pareja es **Filtros de papel x100 + Origen Huila 1 kg**, por **$97.000**,
+con $3.000 de presupuesto disponible.
+
+| Presupuesto (COP) | Pareja devuelta | Total (COP) |
+| ---: | --- | ---: |
+| 100.000 | Filtros de papel x100 + Origen Huila 1 kg | 97.000 |
+| 140.000 | Origen Sierra 500 g + Prensa francesa | 140.000 |
+| 40.000 | `null` | — |
+
+Los dos productos más baratos suman 44.000, por lo que el presupuesto de 40.000
+no alcanza para una pareja.
+
+### Complejidades y verificación
+
+| Función | Tiempo | Espacio adicional | Justificación |
+| --- | --- | --- | --- |
+| `mejorSemanaBruta` | O((n - k + 1)k), acotado por O(nk) | O(1) | Recalcula cada bloque completo; con k fijo, el tiempo es O(n) |
+| `mejorSemana` | O(n) | O(1) | Suma k días una vez y actualiza las n - k ventanas restantes con trabajo constante |
+| `parMasCercano` | O(n log n) | O(n) | Copia el catálogo, lo ordena numéricamente y recorre la copia con dos punteros en O(n) |
+
+Si k crece cerca de n/2, el trabajo de la bruta es cuadrático. La ventana mantiene
+O(n) para cualquier k válido. En `parMasCercano`, cada paso acerca los punteros y
+hay como máximo n - 1 movimientos; el ordenamiento domina el costo total.
+La copia y el espacio auxiliar del ordenamiento hacen que su memoria sea O(n).
+
+Se ejecutó `node src/verificar.js`: **233 comprobaciones correctas, código de
+salida `0`**. Las 56 comprobaciones nuevas cubren septiembre, 100.000 días al azar,
+primera y última ventana, empates, totales negativos, k = 1, k igual a n,
+k inválido, arreglos vacíos, los tres presupuestos, precios iguales, productos
+repetidos y ordenamiento numérico. También se comprobó que las entradas conservan
+su contenido y su orden.
